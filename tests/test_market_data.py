@@ -263,8 +263,20 @@ class TestGdelt:
         router.add("https://api.gdeltproject.org", answer)
         result = GdeltCollector().run(ctx)
         assert result.ok
+        assert not result.warnings
         assert result.written["news_articles"] >= 2
         assert all("startdatetime" in u for u in router.urls() if "ArtList" in u)
+
+    def test_an_empty_tone_answer_is_a_warning(self, ctx: RunContext, router: Router) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            if request.url.params["mode"] == "ArtList":
+                return httpx.Response(200, json={"articles": []})
+            return httpx.Response(200, content=b"")
+
+        router.add("https://api.gdeltproject.org", answer)
+        result = GdeltCollector().run(ctx)
+        assert result.ok
+        assert [w for w in result.warnings if "no tone timeline" in w]
 
 
 def wacc_workbook() -> bytes:

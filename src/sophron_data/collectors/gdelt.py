@@ -111,6 +111,8 @@ class GdeltCollector(Collector):
         }
         body = ctx.http.get_bytes(DOC_API_URL, params=params)
         document = parse_response(body, DOC_API_URL)
+        if "timeline" not in document:  # an empty answer: no coverage at all, or a failure
+            raise ValueError(f"GDELT returned no tone timeline: {body[:200]!r}")
         raw, retrieved_at = ctx.save_raw(
             source=SOURCE, dataset="timelinetone", key=company.id, payload=body, extension="json"
         )

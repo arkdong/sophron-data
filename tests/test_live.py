@@ -10,6 +10,7 @@ requests without contact details) and is skipped without it.
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -28,6 +29,7 @@ from sophron_data.storage import Store
 
 pytestmark = pytest.mark.live
 
+REPO = Path(__file__).resolve().parents[1]
 TODAY = datetime.now(UTC).date()
 NAV_PAGE_URL = "https://www.prosus.com/investors/investing-in-prosus/net-asset-value"
 DAMODARAN_EUROPE = "https://pages.stern.nyu.edu/~adamodar/pc/datasets/waccEurope.xls"
@@ -84,12 +86,48 @@ def days_old(day: pd.Timestamp) -> int:
     return (pd.Timestamp(TODAY) - day).days
 
 
+def page_stake(data: DataLayer) -> pd.DataFrame:
+    """The Tencent stake as printed on the NAV page."""
+    published = data.stake("prosus", "tencent", method="published")
+    return published[published["source"] == "prosus_nav_page"]
+
+
+def enter_stake_from_a_month_ago(settings: Settings, shares_held: float) -> None:
+    """Write a hand-entered share count, dated and published a month ago, to the backfill CSV."""
+    template = (REPO / "backfill" / "holdings_stake.csv").read_text(encoding="utf-8")
+    header = next(line for line in template.splitlines() if line and not line.startswith("#"))
+    month_ago = (TODAY - timedelta(days=30)).isoformat()
+    values = {
+        "parent_id": "prosus",
+        "investee_id": "tencent",
+        "as_of_date": month_ago,
+        "published_at": month_ago,
+        "shares_held_m": f"{shares_held / 1e6:.3f}",
+        "notes": "copied from the NAV page by the smoke test",
+    }
+    row = ",".join(values.get(column, "") for column in header.split(","))
+    directory = Path(settings.manual.directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "holdings_stake.csv").write_text(template + row + "\n", encoding="utf-8")
+
+
 @pytest.fixture(scope="module")
 def daily(tmp_path_factory: pytest.TempPathFactory) -> tuple[RunReport, DataLayer]:
-    """One run of the daily market-data and ownership collectors, shared by the tests below."""
+    """The daily market-data and ownership collectors, run once for the tests below.
+
+    In a new store every share count was published today, so the computed stake series could
+    only start today, and not at all before the Hong Kong close. The NAV page's count is then
+    entered as if read from a report a month ago, which gives the series a month to check.
+    """
     settings = live_settings(tmp_path_factory.mktemp("daily"))
     names = ["prices", "fx", "shares_outstanding", "nav_page", "quarterly_nav", "stakes"]
-    return collect(settings, names, job="daily")
+    report, data = collect(settings, names, job="daily")
+    page = page_stake(data)
+    if not page.empty:
+        enter_stake_from_a_month_ago(settings, float(page["shares_held"].iloc[-1]))
+        report.results.extend(run(settings, ["manual", "stakes"], store=data.store).results)
+        data.refresh()
+    return report, data
 
 
 class TestDailyOwnershipPipeline:
@@ -125,8 +163,7 @@ class TestDailyOwnershipPipeline:
         assert statement["shares_in_issue"] > 1e9
         items = data.nav_items("prosus", category="listed", source="prosus_nav_page")
         assert "Tencent" in items["item"].tolist()
-        stakes = data.stake("prosus", "tencent", method="published")
-        page = stakes[stakes["source"] == "prosus_nav_page"]
+        page = page_stake(data)
         assert len(page) == 1
         assert page["shares_held"].between(1e9, 3e9).all()
         assert page["fx_rate"].between(0.12, 0.14).all()  # USD per HKD implied by the page
@@ -143,11 +180,18 @@ class TestDailyOwnershipPipeline:
     def test_computed_stake(self, daily: tuple[RunReport, DataLayer]) -> None:
         _, data = daily
         computed = data.stake("prosus", "tencent")
-        assert not computed.empty, "no computed stake: no share count published or no prices"
+        bars = data.prices("0700.HK")
+        page = page_stake(data).iloc[-1]
+        assert len(computed) == len(bars), (
+            f"computed stake on {len(computed)} of {len(bars)} trading days "
+            f"({bars['date'].min():%Y-%m-%d} to {bars['date'].max():%Y-%m-%d}); "
+            f"NAV page dated {page['as_of_date']:%Y-%m-%d}"
+        )
+        first = json.loads(computed["inputs"].iloc[0])
+        assert first["shares_held"]["source"] == "manual"  # the only count public back then
+        assert computed["stake_value"].tail(5).notna().all()
         latest = computed.iloc[-1]
         assert latest["pct_owned"] == pytest.approx(0.22, abs=0.12)
-        published = data.stake("prosus", "tencent", method="published")
-        page = published[published["source"] == "prosus_nav_page"].iloc[-1]
         assert latest["stake_value"] == pytest.approx(page["stake_value"], rel=0.15)
 
     def test_checks(self, daily: tuple[RunReport, DataLayer]) -> None:
@@ -166,7 +210,9 @@ def test_gdelt_news(tmp_path: Path) -> None:
     articles = data.news("prosus")
     assert not articles.empty
     assert articles["url"].str.startswith("http").all()
-    assert not data.tone("prosus").empty
+    payloads = data.store.raw_files("gdelt", "timelinetone", "prosus")
+    answer = data.store.read_raw(payloads[-1])[:300] if payloads else b"(nothing saved)"
+    assert not data.tone("prosus").empty, f"no complete day of tone in {answer!r}"
 
 
 @pytest.mark.skipif(

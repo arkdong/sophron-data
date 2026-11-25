@@ -403,6 +403,16 @@ class TestStakeMath:
         # Published later but about an earlier date: the newer as-of date still wins.
         assert known.at(date(2026, 6, 30)).value == 90  # type: ignore[union-attr]
 
+    def test_known_at_waits_for_a_figure_dated_after_the_day(self) -> None:
+        known = KnownAt(
+            [
+                figure(100, date(2026, 9, 30), date(2026, 11, 25)),  # quarterly sheet
+                figure(90, date(2026, 11, 26), date(2026, 11, 25)),  # evening page, next day's date
+            ]
+        )
+        assert known.at(date(2026, 11, 25)).value == 100  # type: ignore[union-attr]
+        assert known.at(date(2026, 11, 26)).value == 90  # type: ignore[union-attr]
+
     def test_split_factors(self) -> None:
         splits = SplitFactors([(date(2026, 6, 1), 5.0), (date(2026, 9, 1), 2.0)])
         assert splits.after(date(2026, 5, 31)) == 10.0

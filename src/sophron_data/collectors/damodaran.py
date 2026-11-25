@@ -98,8 +98,9 @@ def parse_wacc_workbook(
     raw_ref: str | None,
 ) -> pd.DataFrame:
     """Industry sheet of a Damodaran ``wacc*.xls`` workbook -> cost_of_capital rows."""
+    # calamine reads the .xls files (and .xlsx); pandas is retiring its xlrd engine.
     sheets: Mapping[str, pd.DataFrame] = pd.read_excel(
-        io.BytesIO(content), sheet_name=None, header=None
+        io.BytesIO(content), sheet_name=None, header=None, engine="calamine"
     )
     sheet, header_row, industry_col = _industry_table(sheets)
     dataset_year = _dataset_year(sheet.iloc[:header_row]) or published_at.year

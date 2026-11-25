@@ -15,9 +15,9 @@ dependencies = [
     "pandas>=2.2",
     "pyarrow>=16",
     "pydantic>=2.7",
+    "python-calamine>=0.3",
     "PyYAML>=6.0",
     "typer>=0.12",
-    "xlrd>=2.0.1",
     "yfinance>=0.2.54",
 ]
 
@@ -81,7 +81,7 @@ packages = ["sophron_data"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = ["yfinance.*", "xlrd.*", "fsspec.*", "pyarrow.*", "openpyxl.*", "pypdf.*", "bs4.*"]
+module = ["yfinance.*", "fsspec.*", "pyarrow.*", "openpyxl.*", "pypdf.*", "bs4.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

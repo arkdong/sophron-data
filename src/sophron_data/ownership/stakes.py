@@ -68,24 +68,30 @@ class Figure:
 
 
 class KnownAt:
-    """The latest figure (by as-of date) among those published on or before a day.
+    """The latest figure (by as-of date) among those published on or before a day and stated
+    for a date on or before it.
 
-    Call :meth:`at` with days in increasing order.
+    A figure can be public before the date it is stated for: the NAV page fetched in the evening
+    may already carry the next day's date. Such a figure waits until its date comes, and the
+    figures before it still count in the meantime. Call :meth:`at` with days in increasing order.
     """
 
     def __init__(self, figures: Sequence[Figure]) -> None:
         self._figures = sorted(figures, key=lambda f: f.published_at)
         self._next = 0
+        self._pending: list[Figure] = []  # published, waiting for their as-of date
         self._best: Figure | None = None
 
     def at(self, day: date) -> Figure | None:
         while self._next < len(self._figures) and self._figures[self._next].published_at <= day:
-            figure = self._figures[self._next]
+            self._pending.append(self._figures[self._next])
             self._next += 1
-            if self._best is None or figure.rank > self._best.rank:
-                self._best = figure
-        if self._best is None or self._best.as_of_date > day:
-            return None
+        due = [f for f in self._pending if f.as_of_date <= day]
+        if due:
+            self._pending = [f for f in self._pending if f.as_of_date > day]
+            for figure in due:
+                if self._best is None or figure.rank > self._best.rank:
+                    self._best = figure
         return self._best
 
 
