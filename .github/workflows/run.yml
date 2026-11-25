@@ -1,0 +1,26 @@
+name: Run collectors
+
+# On-demand runs, e.g. "nav_wayback" for the Internet Archive backfill, or "all" with full history
+# for the first load.
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: Jobs or collectors, separated by spaces
+        required: true
+        default: nav_wayback
+      full:
+        description: Re-fetch full history
+        type: boolean
+        default: false
+
+jobs:
+  run:
+    uses: ./.github/workflows/refresh.yml
+    permissions:
+      contents: write
+      issues: write
+    with:
+      jobs: ${{ inputs.jobs }}
+      full: ${{ inputs.full == true }}
+    secrets: inherit

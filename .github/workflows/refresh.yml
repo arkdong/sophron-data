@@ -1,0 +1,135 @@
+# Reusable refresh: runs collectors, checks the data, saves the store and reports problems.
+#
+# Storage: when the repository variable SOPHRON_STORAGE_ROOT is set (e.g. s3://bucket/sophron),
+# the store lives there and cloud credentials come from secrets. Otherwise the store is kept on
+# the `data` branch of this repository, which is fine to start with but grows with every run.
+name: Refresh (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      jobs:
+        description: Jobs or collectors to run, separated by spaces (daily, weekly, nav_wayback, ...)
+        required: true
+        type: string
+      full:
+        description: Re-fetch full history
+        required: false
+        type: boolean
+        default: false
+      compact:
+        description: Merge small Parquet files after the run
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: sophron-store # the store expects a single writer
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write # push to the data branch
+      issues: write # open an issue when something fails
+    env:
+      SOPHRON_STORAGE_ROOT: ${{ vars.SOPHRON_STORAGE_ROOT || format('{0}/store', github.workspace) }}
+      SOPHRON_SEC_USER_AGENT: ${{ secrets.SOPHRON_SEC_USER_AGENT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      DATA_BRANCH_MODE: ${{ vars.SOPHRON_STORAGE_ROOT == '' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --all-extras --locked --no-dev
+
+      - name: Bucket settings
+        # Exported only when set: an empty endpoint or region would break the S3 client.
+        env:
+          ENDPOINT: ${{ vars.AWS_ENDPOINT_URL }}
+          REGION: ${{ vars.AWS_DEFAULT_REGION }}
+        run: |
+          if [ -n "$ENDPOINT" ]; then echo "AWS_ENDPOINT_URL=$ENDPOINT" >> "$GITHUB_ENV"; fi
+          if [ -n "$REGION" ]; then echo "AWS_DEFAULT_REGION=$REGION" >> "$GITHUB_ENV"; fi
+
+      - name: Check out the data branch
+        if: env.DATA_BRANCH_MODE == 'true'
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" data > /dev/null; then
+            git clone --quiet --depth 1 --branch data "$remote" store
+          else
+            mkdir store
+            git -C store init --quiet --initial-branch data
+            git -C store remote add origin "$remote"
+          fi
+
+      - name: Collect
+        id: collect
+        continue-on-error: true
+        run: |
+          uv run sophron-data run ${{ inputs.jobs }} ${{ inputs.full && '--full' || '' }} 2>&1 | tee collect.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Compact
+        if: inputs.compact
+        run: uv run sophron-data compact
+
+      - name: Check
+        id: check
+        continue-on-error: true
+        run: |
+          uv run sophron-data check --output checks.json 2>&1 | tee check.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Save the data branch
+        if: always() && env.DATA_BRANCH_MODE == 'true'
+        run: |
+          cd store
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit --quiet -m "data: ${{ inputs.jobs }} run $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push --quiet origin HEAD:data
+          fi
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refresh-${{ github.run_id }}
+          path: |
+            collect.log
+            check.log
+            checks.json
+          if-no-files-found: ignore
+
+      - name: Report problems in an issue
+        if: steps.collect.outcome == 'failure' || steps.check.outcome == 'failure'
+        run: |
+          {
+            echo "Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (${{ inputs.jobs }})"
+            echo
+            echo '```'
+            grep -E "ERROR|error:|FAIL" collect.log check.log | tail -n 40 || true
+            echo '```'
+          } > report.md
+          gh label create data-refresh --color B60205 --description "Scheduled data refresh problems" 2> /dev/null || true
+          issue=$(gh issue list --state open --label data-refresh --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file report.md
+          else
+            gh issue create --title "Data refresh problems" --label data-refresh --body-file report.md
+          fi
+          exit 1

@@ -1,0 +1,3 @@
+# Hand-entered stakes from reports (see backfill/README.md). One row per parent, investee and date.
+# Amounts as printed: shares in millions, percent as 0-100, stake value in billions of `currency`.
+parent_id,investee_id,as_of_date,published_at,shares_held_m,percent_owned,investee_shares_outstanding_m,share_price,share_price_currency,stake_value_bn,currency,source_url,notes

@@ -1,0 +1,57 @@
+# Sophron data layer configuration.
+#
+# Deployment settings and secrets come from environment variables, never from this file:
+#   SOPHRON_STORAGE_ROOT     where the store lives (./data, s3://bucket/prefix, gs://bucket/prefix)
+#   SOPHRON_SEC_USER_AGENT   "Organisation contact@example.com", required by SEC EDGAR
+#   cloud credentials        the usual AWS_* / GOOGLE_APPLICATION_CREDENTIALS variables
+# Every option and its default is documented in src/sophron_data/config.py.
+
+storage:
+  root: ./data
+
+companies:
+  - id: prosus
+    name: Prosus
+    lei: 635400Z5LQ5F9OLVT688       # ESEF annual reports on filings.xbrl.org
+    tickers: [PRX.AS]                # Euronext Amsterdam (EUR)
+    news_query: '"Prosus"'
+  - id: naspers
+    name: Naspers
+    tickers: [NPN.JO]                # JSE; Yahoo quotes it in ZAc (South African cents)
+    news_query: '"Naspers"'
+  - id: tencent
+    name: Tencent
+    tickers: [0700.HK]               # HKEX (HKD)
+    news_query: '"Tencent Holdings"'
+  # A company that files with the SEC needs a CIK or a ticker from SEC's list, e.g.:
+  # - id: apple
+  #   name: Apple
+  #   sec_ticker: AAPL
+  #   tickers: [AAPL]
+
+holdings:
+  - parent: prosus
+    reporting_currency: USD          # currency of the NAV statement
+    nav_per_share_currency: EUR
+    nav_page:
+      url: https://www.prosus.com/investors/investing-in-prosus/net-asset-value
+      parser: prosus
+    # quarterly_nav_url is discovered from the NAV page's "Download quarterly NAV" button.
+    investees:
+      - company: tencent
+        nav_label: Tencent           # the holding's label in the NAV statement
+        price_currency: HKD
+
+prices:
+  start: 2015-01-01
+  fx_pairs: [HKD/USD, EUR/USD, ZAR/USD]
+
+edgar:
+  taxonomies: [us-gaap, ifrs-full, dei]
+
+news:
+  enabled: true
+  lookback_days: 3
+
+manual:
+  directory: backfill
