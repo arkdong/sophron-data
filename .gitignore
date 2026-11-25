@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+
+# Local store and exports (the store lives in a bucket or on the `data` branch)
+/data/
+/store/
+*.duckdb
+*.duckdb.wal
+
+# Editors
+.idea/
+.vscode/
+.DS_Store
