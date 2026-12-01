@@ -2,7 +2,9 @@ name: Weekly refresh
 
 on:
   schedule:
-    - cron: "0 6 * * 6" # Saturdays 06:00 UTC: filings, ESEF reports, Damodaran; then compaction
+    # Saturdays 06:23 UTC: filings, ESEF reports, Damodaran; then compaction. Not on the hour,
+    # GitHub's busiest time for scheduled runs.
+    - cron: "23 6 * * 6"
   workflow_dispatch:
     inputs:
       full:
