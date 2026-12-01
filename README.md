@@ -161,9 +161,9 @@ config (or `AWS_ENDPOINT_URL`).
 
 GitHub Actions runs the jobs (`.github/workflows/`):
 
-* `refresh-daily.yml`: every day at 18:30 UTC, after the Hong Kong, Johannesburg and Amsterdam
+* `refresh-daily.yml`: every day at 18:47 UTC, after the Hong Kong, Johannesburg and Amsterdam
   closes;
-* `refresh-weekly.yml`: Saturdays at 06:00 UTC, then merges small Parquet files;
+* `refresh-weekly.yml`: Saturdays at 06:23 UTC, then merges small Parquet files;
 * `run.yml`: on demand, e.g. `nav_wayback` for the Internet Archive backfill or `all` with full
   history;
 * `ci.yml`: lint, type check and tests on every push and pull request;
@@ -173,6 +173,10 @@ GitHub Actions runs the jobs (`.github/workflows/`):
 Each run records its outcome in the store (`runs/`), runs the checks and, when a collector failed
 or a check failed, opens (or comments on) an issue labelled `data-refresh`. Runs share one
 concurrency group because the store expects a single writer.
+
+GitHub starts scheduled runs on a best-effort basis: when it is busy, above all at the start of
+each hour, a run can start late or be skipped, hence the odd minutes. To refresh at once, open the
+workflow under **Actions** and press **Run workflow**.
 
 Where the store lives in Actions:
 

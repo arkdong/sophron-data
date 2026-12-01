@@ -2,9 +2,10 @@ name: Daily refresh
 
 on:
   schedule:
-    # 18:30 UTC, after the Hong Kong, Johannesburg and Amsterdam closes. Runs every day so the
-    # NAV page and news are archived on weekends too.
-    - cron: "30 18 * * *"
+    # 18:47 UTC, after the Hong Kong, Johannesburg and Amsterdam closes. Runs every day so the
+    # NAV page and news are archived on weekends too. An odd minute, because GitHub delays or
+    # drops scheduled runs when it is busy, above all at the start of each hour.
+    - cron: "47 18 * * *"
   workflow_dispatch:
     inputs:
       full:
