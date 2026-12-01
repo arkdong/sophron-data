@@ -1,0 +1,2 @@
+# Hand-entered NAV statements from reports (see backfill/README.md). Money in billions of `currency`.
+parent_id,as_of_date,currency,published_at,asset_value_bn,listed_asset_value_bn,unlisted_asset_value_bn,net_cash_bn,net_asset_value_bn,nav_per_share,nav_per_share_currency,shares_in_issue_m,shares_in_issue_date,source_url,notes

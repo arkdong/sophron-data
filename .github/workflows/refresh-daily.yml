@@ -1,0 +1,24 @@
+name: Daily refresh
+
+on:
+  schedule:
+    # 18:30 UTC, after the Hong Kong, Johannesburg and Amsterdam closes. Runs every day so the
+    # NAV page and news are archived on weekends too.
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Re-fetch full history
+        type: boolean
+        default: false
+
+jobs:
+  daily:
+    uses: ./.github/workflows/refresh.yml
+    permissions:
+      contents: write
+      issues: write
+    with:
+      jobs: daily
+      full: ${{ inputs.full == true }}
+    secrets: inherit

@@ -1,0 +1,39 @@
+name: Live smoke tests
+
+# Runs tests/test_live.py against the real sources (Yahoo Finance, prosus.com, GDELT, SEC,
+# filings.xbrl.org, Damodaran, the Internet Archive) to check that the parsers still match them.
+# It runs when collector code changes and on demand; the scheduled refresh reports changes on the
+# sources' side. The SEC test is skipped unless the SOPHRON_SEC_USER_AGENT secret is set.
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/test_live.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOPHRON_SEC_USER_AGENT: ${{ secrets.SOPHRON_SEC_USER_AGENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --all-extras --locked
+      - name: Live smoke tests
+        run: uv run pytest -m live -v -rs

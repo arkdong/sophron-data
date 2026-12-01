@@ -1,0 +1,15 @@
+{"cik":320193,"entityName":"Apple Inc.","facts":{
+"dei":{"EntityCommonStockSharesOutstanding":{"label":"Entity Common Stock, Shares Outstanding","description":"Indicate number of shares or other units outstanding of each of registrant's classes of capital or common stock.","units":{"shares":[
+{"end":"2026-07-17","val":14594180000,"accn":"0000320193-26-000020","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-07-31","frame":"CY2026Q2I"},
+{"end":"2026-10-23","val":14532182000,"accn":"0000320193-26-000026","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-03","frame":"CY2026Q3I"}]}}},
+"us-gaap":{
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent","description":"The portion of profit or loss for the period, net of income taxes, which is attributable to the parent.","units":{"USD":[
+{"start":"2026-03-29","end":"2026-06-27","val":29789000000,"accn":"0000320193-26-000020","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-07-31","frame":"CY2026Q2"},
+{"start":"2025-09-28","end":"2026-06-27","val":101464000000,"accn":"0000320193-26-000020","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-07-31"},
+{"start":"2025-09-28","end":"2026-09-26","val":132175000000,"accn":"0000320193-26-000026","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-03","frame":"CY2026"}]}},
+"Assets":{"label":"Assets","description":"Sum of the carrying amounts as of the balance sheet date of all assets that are recognized.","units":{"USD":[
+{"end":"2026-06-27","val":383266000000,"accn":"0000320193-26-000020","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-07-31","frame":"CY2026Q2I"},
+{"end":"2026-06-27","val":383266000000,"accn":"0000320193-26-000026","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-03"},
+{"end":"2026-09-26","val":404548000000,"accn":"0000320193-26-000026","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-03","frame":"CY2026Q3I"}]}},
+"EarningsPerShareBasic":{"label":"Earnings Per Share, Basic","description":"The amount of net income (loss) for the period per each share of common stock.","units":{"USD/shares":[
+{"start":"2025-09-28","end":"2026-09-26","val":9.01,"accn":"0000320193-26-000026","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-03","frame":"CY2026"}]}}}}}

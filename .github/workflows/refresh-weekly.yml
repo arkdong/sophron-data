@@ -1,0 +1,23 @@
+name: Weekly refresh
+
+on:
+  schedule:
+    - cron: "0 6 * * 6" # Saturdays 06:00 UTC: filings, ESEF reports, Damodaran; then compaction
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Re-fetch full history
+        type: boolean
+        default: false
+
+jobs:
+  weekly:
+    uses: ./.github/workflows/refresh.yml
+    permissions:
+      contents: write
+      issues: write
+    with:
+      jobs: weekly
+      full: ${{ inputs.full == true }}
+      compact: true
+    secrets: inherit

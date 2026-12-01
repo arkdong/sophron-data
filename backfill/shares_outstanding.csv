@@ -1,0 +1,2 @@
+# Hand-entered share counts (e.g. HKEX monthly returns), used for % owned. Shares in millions.
+company_id,as_of_date,shares_outstanding_m,published_at,source_url,notes
