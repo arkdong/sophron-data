@@ -5,12 +5,12 @@
       "name": "prices",
       "ok": true,
       "skipped": {
-        "prices_daily": 16
+        "prices_daily": 17
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "prices_daily": 5
+        "prices_daily": 3
       }
     },
     {
@@ -23,7 +23,7 @@
       "supplementary": false,
       "warnings": [],
       "written": {
-        "fx_daily": 3
+        "fx_daily": 6
       }
     },
     {
@@ -31,12 +31,12 @@
       "name": "shares_outstanding",
       "ok": true,
       "skipped": {
-        "shares_outstanding": 57
+        "shares_outstanding": 58
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "shares_outstanding": 1
+        "shares_outstanding": 0
       }
     },
     {
@@ -95,12 +95,12 @@
       "name": "stakes",
       "ok": true,
       "skipped": {
-        "holdings_stake": 1
+        "holdings_stake": 2
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "holdings_stake": 1
+        "holdings_stake": 2
       }
     },
     {
@@ -108,25 +108,25 @@
       "name": "news",
       "ok": true,
       "skipped": {
-        "news_articles": 1,
-        "news_tone_daily": 6
+        "news_articles": 3,
+        "news_tone_daily": 5
       },
       "supplementary": true,
       "warnings": [
-        "prosus tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Prosus%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "naspers tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261202003000&enddatetime=20261203200312 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
+        "prosus articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Prosus%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261202011432&enddatetime=20261205011432 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261129134500&enddatetime=20261202011737 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
       ],
       "written": {
-        "news_articles": 0,
-        "news_tone_daily": 1
+        "news_articles": 1,
+        "news_tone_daily": 3
       }
     }
   ],
-  "finished_at": "2026-12-03T20:06:16.436371+00:00",
+  "finished_at": "2026-12-05T01:23:51.349093+00:00",
   "full": false,
   "job": "daily",
   "ok": true,
-  "run_id": "20261203T195206Z-5bf341",
-  "started_at": "2026-12-03T19:52:06.484775+00:00"
+  "run_id": "20261205T011426Z-897bde",
+  "started_at": "2026-12-05T01:14:26.277561+00:00"
 }
