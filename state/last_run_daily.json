@@ -10,7 +10,7 @@
       "supplementary": false,
       "warnings": [],
       "written": {
-        "prices_daily": 0
+        "prices_daily": 1
       }
     },
     {
@@ -23,7 +23,7 @@
       "supplementary": false,
       "warnings": [],
       "written": {
-        "fx_daily": 0
+        "fx_daily": 3
       }
     },
     {
@@ -44,16 +44,16 @@
       "name": "nav_page",
       "ok": true,
       "skipped": {
-        "holdco_nav": 1,
-        "holdco_nav_items": 46,
-        "holdings_stake": 1
+        "holdco_nav": 0,
+        "holdco_nav_items": 0,
+        "holdings_stake": 0
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "holdco_nav": 0,
-        "holdco_nav_items": 0,
-        "holdings_stake": 0
+        "holdco_nav": 1,
+        "holdco_nav_items": 46,
+        "holdings_stake": 1
       }
     },
     {
@@ -100,7 +100,7 @@
       "supplementary": false,
       "warnings": [],
       "written": {
-        "holdings_stake": 0
+        "holdings_stake": 1
       }
     },
     {
@@ -108,24 +108,25 @@
       "name": "news",
       "ok": true,
       "skipped": {
+        "news_articles": 0,
         "news_tone_daily": 5
       },
       "supplementary": true,
       "warnings": [
-        "prosus articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Prosus%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261204003235&enddatetime=20261207003235 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261204003549&enddatetime=20261207003549 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "naspers tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261204004019&enddatetime=20261207004019 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
+        "prosus tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Prosus%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261205061552&enddatetime=20261208061552 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261205062052&enddatetime=20261208062052 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
       ],
       "written": {
+        "news_articles": 0,
         "news_tone_daily": 0
       }
     }
   ],
-  "finished_at": "2026-12-07T00:45:00.203402+00:00",
+  "finished_at": "2026-12-08T06:24:29.112706+00:00",
   "full": false,
   "job": "daily",
   "ok": true,
-  "run_id": "20261207T003230Z-712319",
-  "started_at": "2026-12-07T00:32:30.673060+00:00"
+  "run_id": "20261208T061258Z-bc6af6",
+  "started_at": "2026-12-08T06:12:58.390117+00:00"
 }
