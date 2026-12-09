@@ -1,4 +1,9 @@
-"""Running collectors: the registry, the scheduled jobs and the run record.
+"""Running sources: the registry, the scheduled jobs and the run record.
+
+:data:`SOURCES` lists every source once, in run order. The jobs are derived from it: a source
+runs in every job named in its ``jobs`` attribute (``daily``, ``weekly``), and ``all`` runs every
+scheduled source. A source that reads another's output (``stakes`` reads prices, FX and NAV
+rows) is listed after it.
 
 Each run writes ``runs/<YYYY-mm-dd>/<run id>.json`` (rows written, warnings, errors per collector)
 and ``state/last_run_<job>.json``, which the checks read.
@@ -31,36 +36,46 @@ from sophron_data.storage import Store
 
 log = logging.getLogger(__name__)
 
-COLLECTORS: Mapping[str, Callable[[], Collector]] = {
-    "prices": PricesCollector,
-    "fx": FxCollector,
-    "shares_outstanding": SharesOutstandingCollector,
-    "nav_page": NavPageCollector,
-    "quarterly_nav": QuarterlyNavCollector,
-    "manual": ManualCollector,
-    "stakes": StakesCollector,
-    "news": GdeltCollector,
-    "edgar": EdgarCollector,
-    "esef": EsefCollector,
-    "damodaran": DamodaranCollector,
-    "nav_wayback": WaybackNavCollector,
-}
-"""Every collector by name. Order matters within a job: stakes needs prices, FX and NAV first."""
+SOURCES: tuple[type[Collector[Any]], ...] = (
+    PricesCollector,
+    FxCollector,
+    SharesOutstandingCollector,
+    NavPageCollector,
+    QuarterlyNavCollector,
+    EdgarCollector,
+    EsefCollector,
+    DamodaranCollector,
+    ManualCollector,
+    StakesCollector,
+    GdeltCollector,
+    WaybackNavCollector,
+)
+"""Every source, in run order: a source that reads another source's rows comes after it."""
+
+SCHEDULED_JOBS: tuple[str, ...] = ("daily", "weekly")
+
+COLLECTORS: Mapping[str, Callable[[], Collector[Any]]] = {cls.name: cls for cls in SOURCES}
+"""Every source by name."""
 
 JOBS: Mapping[str, tuple[str, ...]] = {
-    "daily": (
-        "prices",
-        "fx",
-        "shares_outstanding",
-        "nav_page",
-        "quarterly_nav",
-        "manual",
-        "stakes",
-        "news",
-    ),
-    "weekly": ("edgar", "esef", "damodaran", "manual", "stakes"),
+    **{job: tuple(cls.name for cls in SOURCES if job in cls.jobs) for job in SCHEDULED_JOBS},
+    "all": tuple(cls.name for cls in SOURCES if cls.jobs),
 }
-JOBS = {**JOBS, "all": tuple(dict.fromkeys(JOBS["daily"] + JOBS["weekly"]))}
+"""Sources run by each job, in order."""
+
+
+def describe_sources() -> list[dict[str, Any]]:
+    """Every source: the jobs that run it, the tables it writes and what it collects for."""
+    return [
+        {
+            "source": cls.name,
+            "jobs": ", ".join(cls.jobs) or "on demand",
+            "tables": ", ".join(spec.name for spec in cls.tables),
+            "collects for": cls.requires,
+            "supplementary": cls.supplementary,
+        }
+        for cls in SOURCES
+    ]
 
 
 @dataclass
@@ -125,7 +140,7 @@ def run(
     full: bool = False,
     store: Store | None = None,
     http: HttpClient | None = None,
-    collectors: Mapping[str, Collector] | None = None,
+    collectors: Mapping[str, Collector[Any]] | None = None,
     clock: Callable[[], datetime] = utc_now,
     job: str | None = None,
 ) -> RunReport:

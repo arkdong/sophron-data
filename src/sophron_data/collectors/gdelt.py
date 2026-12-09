@@ -4,6 +4,9 @@ A supplementary source. GDELT allows one request every 5 seconds and answers HTT
 plain-text notice) when that is exceeded, and the DOC API only covers roughly the last three
 months, so a gap cannot be filled later. Failures are reported as warnings and never fail a run.
 Only metadata is stored (URL, title, domain, language, country), never article text.
+
+News is collected for the companies with a ``news_query``: at about 15 seconds per company per
+run, a large universe should only give queries to the companies that need news.
 """
 
 from __future__ import annotations
@@ -35,28 +38,46 @@ _QUERY_STAMP = "%Y%m%d%H%M%S"
 _RATE_LIMIT_NOTICE = "please limit requests"
 
 
-class GdeltCollector(Collector):
+class GdeltCollector(Collector[Company]):
+    """Article metadata and daily tone for every company with a ``news_query``."""
+
     name = "news"
+    tables = (NEWS_ARTICLES, NEWS_TONE_DAILY)
+    jobs = ("daily",)
+    requires = "companies with a news_query"
     supplementary = True
 
     def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
         if not ctx.settings.news.enabled:
+            result = self.new_result()
             result.warnings.append("news collection is disabled (news.enabled: false)")
             return result
-        for company in ctx.settings.companies:
-            try:
-                self._articles(ctx, result, company, full=full)
-            except Exception as exc:  # supplementary: recorded as a warning
-                self.fail(result, f"{company.id} articles", exc)
-            try:
-                self._tone(ctx, result, company)
-            except Exception as exc:
-                self.fail(result, f"{company.id} tone", exc)
-        return result
+        return super().run(ctx, full=full)
+
+    def targets(self, ctx: RunContext) -> list[Company]:
+        return [c for c in ctx.settings.companies if c.news_query]
+
+    def collect(
+        self, ctx: RunContext, result: CollectorResult, company: Company, *, full: bool
+    ) -> None:
+        query = company.news_query or ""  # targets() only lists companies with a query
+        try:
+            self._articles(ctx, result, company, query, full=full)
+        except Exception as exc:  # supplementary: recorded as a warning
+            self.fail(result, f"{company.id} articles", exc)
+        try:
+            self._tone(ctx, result, company, query)
+        except Exception as exc:
+            self.fail(result, f"{company.id} tone", exc)
 
     def _articles(
-        self, ctx: RunContext, result: CollectorResult, company: Company, *, full: bool
+        self,
+        ctx: RunContext,
+        result: CollectorResult,
+        company: Company,
+        query: str,
+        *,
+        full: bool,
     ) -> None:
         config = ctx.settings.news
         now = ctx.now()
@@ -70,7 +91,7 @@ class GdeltCollector(Collector):
         )
         for chunk_start, chunk_end in windows(start, now, CHUNK):
             params: dict[str, str | int] = {
-                "query": company.gdelt_query,
+                "query": query,
                 "mode": "ArtList",
                 "format": "json",
                 "maxrecords": config.max_records,
@@ -93,7 +114,7 @@ class GdeltCollector(Collector):
             frame = parse_articles(
                 document,
                 company_id=company.id,
-                query=company.gdelt_query,
+                query=query,
                 source_url=DOC_API_URL,
                 retrieved_at=retrieved_at,
                 collector_version=self.version,
@@ -101,10 +122,10 @@ class GdeltCollector(Collector):
             )
             self.write(ctx, result, NEWS_ARTICLES, frame)
 
-    def _tone(self, ctx: RunContext, result: CollectorResult, company: Company) -> None:
+    def _tone(self, ctx: RunContext, result: CollectorResult, company: Company, query: str) -> None:
         days = ctx.settings.news.tone_window_days
         params: dict[str, str | int] = {
-            "query": company.gdelt_query,
+            "query": query,
             "mode": "TimelineTone",
             "format": "json",
             "timespan": f"{days}d",
@@ -120,7 +141,7 @@ class GdeltCollector(Collector):
         frame = parse_tone(
             document,
             company_id=company.id,
-            query=company.gdelt_query,
+            query=query,
             after=(now - timedelta(days=days)).date(),
             before=now.date(),
             source_url=DOC_API_URL,

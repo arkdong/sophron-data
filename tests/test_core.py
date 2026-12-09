@@ -198,7 +198,7 @@ class TestSettings:
         )
         assert settings.storage.root == "s3://bucket/data"
         assert settings.http.sec_user_agent == "A a@b.c"
-        assert settings.company("prosus").gdelt_query == '"Prosus"'
+        assert settings.company("prosus").news_query is None  # no query, no news
 
     def test_rejects_unknown_references_and_bad_identifiers(self) -> None:
         with pytest.raises(ValueError, match="not a configured company"):

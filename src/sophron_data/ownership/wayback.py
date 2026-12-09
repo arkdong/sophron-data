@@ -21,6 +21,7 @@ from sophron_data.config import Holding
 from sophron_data.ownership.nav_page import PARSERS
 from sophron_data.ownership.report import write_report
 from sophron_data.provenance import Provenance, PublishedBasis
+from sophron_data.schemas import HOLDCO_NAV, HOLDCO_NAV_ITEMS, HOLDINGS_STAKE
 
 SOURCE = "prosus_nav_page_wayback"
 CDX_URL = "https://web.archive.org/cdx/search/cdx"
@@ -63,8 +64,12 @@ def parse_cdx(rows: Sequence[Sequence[str]]) -> list[Capture]:
     return captures
 
 
-class WaybackNavCollector(Collector):
+class WaybackNavCollector(Collector[Holding]):
+    """Backfills NAV statements from archived captures of each holding's NAV page."""
+
     name = "nav_wayback"
+    tables = (HOLDCO_NAV, HOLDCO_NAV_ITEMS, HOLDINGS_STAKE)
+    requires = "holdings with a nav_page"
     supplementary = True
 
     def __init__(
@@ -75,19 +80,10 @@ class WaybackNavCollector(Collector):
         self.end = end
         self.limit = limit
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        holdings = [h for h in ctx.settings.holdings if h.nav_page is not None]
-        if not holdings:
-            result.warnings.append("no holding has a nav_page configured")
-        for holding in holdings:
-            try:
-                self._collect(ctx, result, holding, full=full)
-            except Exception as exc:
-                self.fail(result, holding.parent, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[Holding]:
+        return [h for h in ctx.settings.holdings if h.nav_page is not None]
 
-    def _collect(
+    def collect(
         self, ctx: RunContext, result: CollectorResult, holding: Holding, *, full: bool
     ) -> None:
         assert holding.nav_page is not None

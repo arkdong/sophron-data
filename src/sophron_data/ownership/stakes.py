@@ -236,23 +236,31 @@ def fx_lookup(store: Store, local: str, reporting: str) -> FxLookup | None:
     return FxLookup(inverse, f"1/({reporting}/{local})")
 
 
-class StakesCollector(Collector):
+class StakesCollector(Collector[tuple[Holding, Investee]]):
+    """The daily computed stake of every holding in each of its listed investees."""
+
     name = "stakes"
+    tables = (HOLDINGS_STAKE,)
+    jobs = ("daily", "weekly")
+    requires = "holdings with investees"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        for holding in ctx.settings.holdings:
-            for investee in holding.investees:
-                try:
-                    self._compute(ctx, result, holding, investee)
-                except Exception as exc:
-                    self.fail(result, f"{holding.parent}/{investee.company}", exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[tuple[Holding, Investee]]:
+        return [(h, i) for h in ctx.settings.holdings for i in h.investees]
 
-    def _compute(
-        self, ctx: RunContext, result: CollectorResult, holding: Holding, investee: Investee
+    def label(self, target: tuple[Holding, Investee]) -> str:
+        holding, investee = target
+        return f"{holding.parent}/{investee.company}"
+
+    def collect(
+        self,
+        ctx: RunContext,
+        result: CollectorResult,
+        target: tuple[Holding, Investee],
+        *,
+        full: bool,
     ) -> None:
-        label = f"{holding.parent}/{investee.company}"
+        holding, investee = target
+        label = self.label(target)
         ticker = ctx.settings.investee_ticker(investee)
         if ticker is None:
             result.warnings.append(f"{label}: no price ticker configured for the investee")

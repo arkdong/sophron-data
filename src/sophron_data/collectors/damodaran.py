@@ -32,21 +32,19 @@ _METRIC_NAMES = {
 _YEAR = re.compile(r"\b(20\d{2})\b")
 
 
-class DamodaranCollector(Collector):
+class DamodaranCollector(Collector[str]):
+    """One cost-of-capital workbook per configured region."""
+
     name = "damodaran"
+    tables = (COST_OF_CAPITAL,)
+    jobs = ("weekly",)
+    requires = "Damodaran workbooks (damodaran.files)"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        for region, url in ctx.settings.damodaran.files.items():
-            try:
-                self._collect(ctx, result, region, url, full=full)
-            except Exception as exc:  # one workbook failing must not stop the others
-                self.fail(result, region, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[str]:
+        return list(ctx.settings.damodaran.files)
 
-    def _collect(
-        self, ctx: RunContext, result: CollectorResult, region: str, url: str, *, full: bool
-    ) -> None:
+    def collect(self, ctx: RunContext, result: CollectorResult, region: str, *, full: bool) -> None:
+        url = ctx.settings.damodaran.files[region]
         response = ctx.http.get(url)
         file_name = url.rsplit("/", 1)[-1]
         extension = file_name.rsplit(".", 1)[-1] if "." in file_name else "xls"

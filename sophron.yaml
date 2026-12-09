@@ -9,6 +9,14 @@
 storage:
   root: ./data
 
+# Companies. Every table names a company by its `id`, and each identifier switches on one
+# source, so adding a company is configuration only (`sophron-data sources` lists what each
+# source needs):
+#   tickers            prices_daily (yfinance symbols; the first is the primary listing)
+#   lei                filings_index + fundamentals_facts from ESEF reports (filings.xbrl.org)
+#   cik or sec_ticker  filings_index + fundamentals_facts from SEC EDGAR
+#   news_query         news_articles + news_tone_daily from GDELT (no query, no news)
+#   ids                other identifiers, e.g. {isin: NL0013654783}, for further sources
 companies:
   - id: prosus
     name: Prosus

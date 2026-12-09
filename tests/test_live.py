@@ -34,7 +34,13 @@ TODAY = datetime.now(UTC).date()
 NAV_PAGE_URL = "https://www.prosus.com/investors/investing-in-prosus/net-asset-value"
 DAMODARAN_EUROPE = "https://pages.stern.nyu.edu/~adamodar/pc/datasets/waccEurope.xls"
 
-PROSUS = {"id": "prosus", "name": "Prosus", "lei": "635400Z5LQ5F9OLVT688", "tickers": ["PRX.AS"]}
+PROSUS = {
+    "id": "prosus",
+    "name": "Prosus",
+    "lei": "635400Z5LQ5F9OLVT688",
+    "tickers": ["PRX.AS"],
+    "news_query": '"Prosus"',  # news is collected only for companies with a query
+}
 TENCENT = {"id": "tencent", "name": "Tencent Holdings", "tickers": ["0700.HK"]}
 APPLE = {"id": "apple", "name": "Apple", "sec_ticker": "AAPL"}
 PROSUS_HOLDS_TENCENT = {

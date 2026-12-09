@@ -15,11 +15,17 @@ point-in-time research with DuckDB.
 Every row carries `source`, `source_url`, `published_at` (and how that date was determined),
 `retrieved_at`, `collector_version` and a reference to the untouched raw payload.
 
+The layer is generic: every table names an entity (a company id or a ticker) and a date, every
+source has the same shape, and the companies are configuration. One call, `data.get(table,
+companies, ...)`, reads any table for any company; adding a company is a YAML entry. Claude Code
+picks up the agent skill in [`.claude/skills/sophron-data/`](.claude/skills/sophron-data/SKILL.md),
+which explains how to fetch the data, use it in analysis code and add companies, tables or sources.
+
 ## Quick start
 
 ```bash
 uv sync --all-extras                              # Python 3.11+, https://docs.astral.sh/uv/
-export SOPHRON_SEC_USER_AGENT="Sophron Research data@your-domain.com"   # required by SEC
+export SOPHRON_SEC_USER_AGENT="Sophron Research data@your-domain.com"   # only for SEC companies
 uv run sophron-data run daily                     # prices, FX, NAV page, quarterly NAV, stakes, news
 uv run sophron-data run weekly                    # EDGAR, ESEF, Damodaran
 uv run sophron-data check                         # data-quality checks
@@ -27,7 +33,13 @@ uv run sophron-data sql "SELECT * FROM holdco_nav ORDER BY as_of_date DESC LIMIT
 ```
 
 The store goes to `./data` unless `SOPHRON_STORAGE_ROOT` says otherwise. The first run of a
-job loads the full history (prices from 2015); later runs are incremental.
+job loads the full history (prices from 2015); later runs are incremental. To read the store the
+scheduled jobs keep instead of collecting yourself:
+
+```bash
+git fetch origin data && git worktree add --detach store origin/data
+export SOPHRON_STORAGE_ROOT=$PWD/store
+```
 
 ## Using the data
 
@@ -36,6 +48,19 @@ from sophron_data import connect
 
 data = connect()  # reads ./sophron.yaml (or $SOPHRON_CONFIG) and $SOPHRON_STORAGE_ROOT
 
+data.tables()                  # every table: entity and date columns, rows stored
+data.entities()                # the configured companies, their identifiers and holdings
+data.coverage("tencent")       # what is stored for a company, per table, first and last date
+data.describe("holdco_nav")    # columns and their meaning
+
+# Any table, any companies, the same arguments (ids are translated to tickers and back):
+data.get("prices_daily", ["prosus", "tencent"], start="2024-01-01")
+data.get("fundamentals_facts", "prosus", concept="ProfitLoss", dimensions="{}", as_of="2024-07-01")
+data.get("holdings_stake", "prosus", investee_id="tencent", method="computed")
+data.get("fx_daily", "HKD/USD", start="2024-01-01", columns=["date", "rate"])
+data.get("observations", "prosus", metric="target_price")
+
+# Shortcuts for common tables:
 data.nav("prosus")                                    # NAV statements, every source
 data.nav_items("prosus", on="2026-09-30", category="listed")
 data.stake("prosus", "tencent")                       # daily stake value and % owned
@@ -48,8 +73,19 @@ data.news("prosus", start="2026-11-01")
 data.cost_of_capital(region="Europe", industry="software")
 
 data.sql("SELECT * FROM holdings_stake_as_of(DATE '2025-06-30') WHERE method = 'computed'")
-data.tables()                  # what is stored
-data.describe("holdco_nav")    # columns and their meaning
+```
+
+`get` takes `start`/`end` (on the table's date column), `as_of` (only what was published by
+then), `known_at`, `history=True`, `columns=[...]`, `where="..."` and `column=value` filters.
+An unknown company or ticker raises `UnknownEntityError` with suggestions. The same from a shell:
+
+```bash
+uv run sophron-data tables
+uv run sophron-data entities
+uv run sophron-data coverage tencent
+uv run sophron-data get prices_daily tencent --start 2026-01-01 --format csv
+uv run sophron-data get fundamentals_facts prosus -f concept=ProfitLoss -f 'dimensions={}' --as-of 2025-01-01
+uv run sophron-data sources        # each source: tables, schedule, what it collects for
 ```
 
 Results are pandas DataFrames; date columns come back as `datetime64`. The same tables are
@@ -127,9 +163,9 @@ publication dates in `backfill/publication_dates.csv`, and earlier stakes in
 |---|---|---|---|
 | `prices`, `fx`, `shares_outstanding` | Yahoo Finance via [yfinance](https://github.com/ranaroussi/yfinance) | daily | Unofficial API; Yahoo's terms allow **personal use only**: fine for internal research, not for redistributing the data. It can break without notice. `close` is split-adjusted and `adj_close` also dividend-adjusted, and both are restated retroactively (a new dividend or split triggers a full re-fetch). For strict point-in-time work use `close` with `dividends`. A licensed vendor can replace it by implementing `PriceProvider`. Shares outstanding are dated by their as-at date, so point-in-time use has a small look-ahead. |
 | `nav_page`, `quarterly_nav` | prosus.com | daily | `nav_wayback` backfills from the Internet Archive on demand. |
-| `manual` | `backfill/*.csv` | daily and weekly | |
+| `manual` | `backfill/*.csv` | daily and weekly | Hand-entered NAV, stakes, share counts and `observations` (any other value per company and date). |
 | `stakes` | derived | daily and weekly | |
-| `news` | [GDELT DOC 2.0 API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | daily | Supplementary: failures are warnings. One request per 5 seconds (enforced), roughly three months of history only, at most 250 articles per request. Metadata only, no article text. |
+| `news` | [GDELT DOC 2.0 API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) | daily | Companies with a `news_query` only. Supplementary: failures are warnings. One request per 5 seconds (enforced), roughly three months of history only, at most 250 articles per request. Metadata only, no article text. |
 | `edgar` | [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | weekly | SEC requires a User-Agent with contact details (`SOPHRON_SEC_USER_AGENT`) and at most 10 requests per second (enforced). |
 | `esef` | [filings.xbrl.org](https://filings.xbrl.org) | weekly | Best-effort repository of ESEF annual reports; coverage and lag vary by country. |
 | `damodaran` | [Damodaran Online](https://pages.stern.nyu.edu/~adamodar/) | weekly | Updated once a year in January; only changed files are parsed. |
@@ -149,8 +185,15 @@ documents every option and default. Deployment settings come from the environmen
 For an S3-compatible bucket such as Cloudflare R2, set `storage.options.endpoint_url` in the
 config (or `AWS_ENDPOINT_URL`).
 
-* **Add a company**: an entry under `companies` with `tickers` (prices), `lei` (ESEF),
-  `cik` or `sec_ticker` (EDGAR) and optionally `news_query`.
+* **Add a company**: an entry under `companies`. Each identifier switches on one source:
+  `tickers` (prices), `lei` (ESEF), `cik` or `sec_ticker` (EDGAR), `news_query` (GDELT news;
+  no query, no news) and `ids` (`{isin: ...}`, for further sources). No code changes; check
+  with `data.coverage("<id>")` after the next run.
+* **Add data**: figures typed from reports go in `backfill/observations.csv`; a new provider or
+  a new kind of data is a source class (`name`, `tables`, `jobs`, `requires`, `targets()`,
+  `collect()`) registered in `runner.SOURCES`, with a new `TableSpec` in `schemas.py` when no
+  table fits. The skill's [adding-a-source guide](.claude/skills/sophron-data/reference/adding-a-source.md)
+  has the template and rules.
 * **Add an investee**: an entry under the holding's `investees` with the label used in the NAV
   statement (`nav_label`) and the company id; its stake is then published, computed and checked.
 * **Add a holding company with a different NAV page**: write a parser that returns a `NavReport`
@@ -208,12 +251,15 @@ uv run mypy                   # strict
 
 ```
 src/sophron_data/
-  config.py, provenance.py, schemas.py, storage.py, http.py   foundations
-  collectors/   edgar, esef, prices (prices, fx, shares outstanding), gdelt, damodaran
+  config.py, provenance.py, schemas.py, storage.py, http.py   foundations: companies, tables
+  collectors/   base (the source interface), edgar, esef, prices (prices, fx, shares
+                outstanding), gdelt, damodaran
   ownership/    report (NAV statement model), nav_page, quarterly, wayback, manual, stakes
   catalog.py    DuckDB views and point-in-time macros
-  api.py        DataLayer / connect()
-  checks.py, runner.py, cli.py
+  api.py        DataLayer / connect(): get() for any table, entities(), coverage()
+  runner.py     the source registry (SOURCES) and the daily and weekly jobs
+  checks.py, cli.py
 backfill/       hand-entered CSV files and their documentation
 tests/fixtures/ trimmed real payloads from every source
+.claude/skills/sophron-data/   the agent skill: using the data and extending the layer
 ```

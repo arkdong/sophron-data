@@ -8,18 +8,19 @@ import sys
 from dataclasses import asdict
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
+import pandas as pd
 import typer
 import yaml
 
 from sophron_data import __version__
-from sophron_data.api import DataLayer
+from sophron_data.api import DataLayer, UnknownEntityError
 from sophron_data.checks import run_checks
 from sophron_data.config import ConfigError, Settings
 from sophron_data.ownership.manual import pdf_candidates
 from sophron_data.ownership.wayback import WaybackNavCollector
-from sophron_data.runner import COLLECTORS, JOBS, run
+from sophron_data.runner import COLLECTORS, JOBS, describe_sources, run
 from sophron_data.schemas import TABLES, get_table
 from sophron_data.storage import Store
 
@@ -58,6 +59,30 @@ def _data() -> DataLayer:
     return DataLayer(_settings())
 
 
+FormatOption = Annotated[str, typer.Option("--format", help="table, csv or json")]
+
+
+def _print(frame: pd.DataFrame, output_format: str = "table", max_rows: int = 200) -> None:
+    if output_format == "csv":
+        frame.to_csv(sys.stdout, index=False)
+    elif output_format == "json":
+        typer.echo(frame.to_json(orient="records", date_format="iso", indent=2))
+    else:
+        with pd.option_context("display.width", 200, "display.max_colwidth", 60):
+            typer.echo(frame.to_string(index=False, max_rows=max_rows))
+
+
+def _filters(pairs: list[str]) -> dict[str, Any]:
+    """``column=value`` options; a column given several times matches any of its values."""
+    filters: dict[str, list[str]] = {}
+    for pair in pairs:
+        column, separator, value = pair.partition("=")
+        if not separator or not column:
+            raise typer.BadParameter(f"expected column=value, got {pair!r}", param_hint="--filter")
+        filters.setdefault(column.strip(), []).append(value)
+    return {c: v[0] if len(v) == 1 else v for c, v in filters.items()}
+
+
 @app.callback()
 def main(
     config: ConfigOption = None,
@@ -76,11 +101,11 @@ def main(
 def run_command(
     jobs: Annotated[
         list[str],
-        typer.Argument(help=f"Jobs ({', '.join(JOBS)}) or collectors ({', '.join(COLLECTORS)})."),
+        typer.Argument(help=f"Jobs ({', '.join(JOBS)}) or sources ({', '.join(COLLECTORS)})."),
     ],
     full: Annotated[bool, typer.Option(help="Re-fetch full history instead of updating.")] = False,
 ) -> None:
-    """Run scheduled jobs or individual collectors and record the run in the store."""
+    """Run scheduled jobs or individual sources and record the run in the store."""
     report = run(_settings(), jobs, full=full, job="+".join(jobs))
     for result in report.results:
         written = ", ".join(f"{t} +{n}" for t, n in result.written.items() if n) or "nothing new"
@@ -119,31 +144,95 @@ def check(
 
 
 @app.command()
-def tables() -> None:
-    """List the tables with their number of stored rows."""
-    typer.echo(_data().tables().to_string(index=False))
+def tables(
+    long: Annotated[
+        bool, typer.Option("--long", "-l", help="Include key and description.")
+    ] = False,
+) -> None:
+    """List the tables: entity column, date column and stored rows."""
+    frame = _data().tables()
+    if not long:
+        frame = frame.drop(columns=["key", "description"])
+    _print(frame)
 
 
 @app.command()
 def describe(table: str) -> None:
     """Show the columns of a table."""
     get_table(table)
-    typer.echo(_data().describe(table).to_string(index=False))
+    _print(_data().describe(table))
 
 
 @app.command()
-def sql(
-    query: str,
-    output_format: Annotated[str, typer.Option("--format", help="table, csv or json")] = "table",
+def entities(output_format: FormatOption = "table") -> None:
+    """List the configured companies with their tickers and identifiers."""
+    _print(_data().entities(), output_format)
+
+
+@app.command()
+def coverage(
+    names: Annotated[
+        list[str] | None, typer.Argument(help="Company ids, tickers or other entities.")
+    ] = None,
+    output_format: FormatOption = "table",
 ) -> None:
+    """Show what is stored per table and entity, with the first and last date."""
+    try:
+        frame = _data().coverage(names or None)
+    except UnknownEntityError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from exc
+    _print(frame, output_format, max_rows=500)
+
+
+@app.command("get")
+def get_command(
+    table: str,
+    names: Annotated[
+        list[str] | None,
+        typer.Argument(help="Company ids, tickers or the table's own entity values."),
+    ] = None,
+    start: Annotated[str | None, typer.Option(help="First date (YYYY-MM-DD).")] = None,
+    end: Annotated[str | None, typer.Option(help="Last date (YYYY-MM-DD).")] = None,
+    as_of: Annotated[str | None, typer.Option(help="Only what was published by this date.")] = None,
+    filters: Annotated[
+        list[str] | None,
+        typer.Option("--filter", "-f", help="column=value; repeat a column to match any value."),
+    ] = None,
+    where: Annotated[str | None, typer.Option(help="Extra SQL condition.")] = None,
+    columns: Annotated[str | None, typer.Option(help="Comma-separated columns to show.")] = None,
+    limit: Annotated[int | None, typer.Option(help="Show at most this many rows.")] = None,
+    output_format: FormatOption = "table",
+) -> None:
+    """Rows of any table, e.g. ``sophron-data get prices_daily tencent --start 2026-01-01``."""
+    get_table(table)
+    try:
+        frame = _data().get(
+            table,
+            names or None,
+            start=start,
+            end=end,
+            as_of=as_of,
+            where=where,
+            columns=[c.strip() for c in columns.split(",")] if columns else None,
+            **_filters(filters or []),
+        )
+    except (UnknownEntityError, ValueError) as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(1) from exc
+    _print(frame.head(limit) if limit else frame, output_format)
+
+
+@app.command()
+def sources() -> None:
+    """List the sources: the jobs that run them, the tables they write, what they need."""
+    _print(pd.DataFrame(describe_sources()))
+
+
+@app.command()
+def sql(query: str, output_format: FormatOption = "table") -> None:
     """Run a DuckDB query (tables, *_history, *_as_of(day), *_known_at(ts))."""
-    frame = _data().sql(query)
-    if output_format == "csv":
-        frame.to_csv(sys.stdout, index=False)
-    elif output_format == "json":
-        typer.echo(frame.to_json(orient="records", date_format="iso", indent=2))
-    else:
-        typer.echo(frame.to_string(index=False, max_rows=200))
+    _print(_data().sql(query), output_format)
 
 
 @app.command()

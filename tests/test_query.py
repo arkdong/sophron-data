@@ -166,7 +166,7 @@ class TestChecks:
         assert results[0].status == "fail"
 
 
-class Recorder(Collector):
+class Recorder(Collector[str]):
     name = "recorder"
 
     def __init__(self, fail: bool = False) -> None:
@@ -174,11 +174,14 @@ class Recorder(Collector):
         self.should_fail = fail
         self.runs = 0
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
+    def targets(self, ctx: RunContext) -> list[str]:
         self.runs += 1
         if self.should_fail:
             raise RuntimeError("boom")
-        return self.new_result()
+        return []
+
+    def collect(self, ctx: RunContext, result: CollectorResult, target: str, *, full: bool) -> None:
+        raise AssertionError("no targets, nothing to collect")
 
 
 class TestRunner:
