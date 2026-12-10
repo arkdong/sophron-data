@@ -1,0 +1,14 @@
+{
+  "name": "sophron",
+  "description": "Claude Code plugins for the Sophron research data layer",
+  "owner": {
+    "name": "arkdong"
+  },
+  "plugins": [
+    {
+      "name": "sophron-data",
+      "source": "./.claude/skills/sophron-data",
+      "description": "Fetch, analyse and extend Sophron research data (prices, FX, filings and fundamentals, holding-company NAV and stakes, news) with the sophron_data layer"
+    }
+  ]
+}

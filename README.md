@@ -239,6 +239,28 @@ runs/<date>/<run id>.json                                        run records
 
 `sophron-data compact` merges each table's files into one (the weekly job does this).
 
+## Agent skill
+
+[`.claude/skills/sophron-data/`](.claude/skills/sophron-data/SKILL.md) teaches Claude to fetch
+the data, use it in analysis code and add companies, tables or sources. Claude Code loads it by
+itself inside this repository. To give it to someone else:
+
+* **Claude Code, in any folder**: this repository is also a plugin marketplace. Anyone with read
+  access installs the skill with
+  `claude plugin install sophron-data --marketplace arkdong/sophron-data` (in a session:
+  `/plugin install sophron-data --marketplace arkdong/sophron-data`) and picks up later changes
+  with `claude plugin update sophron-data@sophron`.
+* **claude.ai or Cowork**: zip the folder (`cd .claude/skills && zip -r sophron-data.zip
+  sophron-data`) and upload it under Plugins > Add > Upload plugin (older versions: Customize >
+  Skills > + > Upload a skill). On Team and Enterprise plans, where the organisation allows it,
+  an uploaded skill can be shared from Customize > Skills (... > Share) or published to the
+  organisation instead of sending the file.
+
+The skill only explains the layer: fetching data takes a checkout of this repository and the
+store, so the people you share it with need read access to the repository (or to a bucket
+store, see [Scheduled refresh](#scheduled-refresh)). In claude.ai chat, which has no access to
+the private repository, it can describe the data but not load it.
+
 ## Development
 
 ```bash
@@ -262,4 +284,5 @@ src/sophron_data/
 backfill/       hand-entered CSV files and their documentation
 tests/fixtures/ trimmed real payloads from every source
 .claude/skills/sophron-data/   the agent skill: using the data and extending the layer
+.claude-plugin/marketplace.json   publishes the skill as a Claude Code plugin
 ```

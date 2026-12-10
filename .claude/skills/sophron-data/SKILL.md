@@ -23,12 +23,21 @@ and a source never names a company.
 
 ## 1. Get the data
 
+Work in a checkout of the repository: every path in this skill is relative to it. If the
+current folder is not one (it has no `src/sophron_data/`), clone it first; the repository is
+private, so this needs read access on GitHub.
+
 ```bash
+git clone https://github.com/arkdong/sophron-data && cd sophron-data   # only outside a checkout
 uv sync --all-extras
 # The scheduled store lives on the `data` branch (written only by GitHub Actions).
 git fetch origin data && git worktree add --detach store origin/data
 export SOPHRON_STORAGE_ROOT=$PWD/store        # or connect(root="store")
 ```
+
+Code in another project uses the same checkout: `uv add --editable ../sophron-data` (or
+`pip install -e`), with `SOPHRON_CONFIG` pointing at the checkout's `sophron.yaml` and
+`SOPHRON_STORAGE_ROOT` at the store.
 
 Without a store root the layer reads `./data`, which is empty until collectors run. To refresh
 the copy later: `git -C store fetch origin data && git -C store checkout --detach origin/data`.
