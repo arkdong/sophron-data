@@ -187,6 +187,6 @@ jobs it runs only on demand. `sophron-data sources` lists it with what it collec
 
 ## 7. Document
 
-Add the source to the sources table in `README.md`, the identifier to the comments in
+Add the source to the sources table in `docs/sources.md`, the identifier to the comments in
 `sophron.yaml`, and to section 3 of `SKILL.md` when companies opt in with a new identifier.
 After the first run: `uv run sophron-data run example_kpis` then `data.coverage("prosus")`.
