@@ -2,8 +2,9 @@
 
 Some history is only available in PDF reports: Prosus's stake in Tencent before the quarterly NAV
 workbook starts (September 2021), older NAV statements, Tencent's share count, and the dates on
-which each quarterly NAV sheet was first published. Type those figures into the CSV files in this
-folder. Every run of the `manual` collector loads them (rows already stored are skipped), so a
+which each quarterly NAV sheet was first published. Any other figure per company and date (an
+analyst's target price, a moat rating, a KPI, an estimate) goes in `observations.csv`. Type those
+figures into the CSV files in this folder. Every run of the `manual` collector loads them (rows already stored are skipped), so a
 correction is just an edit to the file.
 
 Rules for every file:
@@ -74,6 +75,35 @@ Share counts used to turn shares held into % owned, e.g. from HKEX monthly retur
 | shares_outstanding_m | yes | shares outstanding, millions |
 | published_at | yes | day the count was published |
 | source_url, notes | | |
+
+## observations.csv
+
+Values that have no table of their own, one per company, metric and date (stored in the
+`observations` table). Use one snake_case `metric` name per kind of figure and keep it stable,
+since analysis code selects by it: `target_price`, `moat_rating`, `gross_margin`, `eps_estimate`.
+
+| column | required | meaning |
+|---|---|---|
+| company_id | yes | company id |
+| metric | yes | snake_case name of the figure |
+| date | yes | date the value is for: the as-of date, or the period end (a future one for an estimate) |
+| published_at | yes | day the report was published |
+| value | one of the two | the number as printed |
+| scale | | blank, `thousand`, `million` or `billion` (also `k`, `m`, `bn`): `value` is multiplied by it, so money is stored in full units |
+| unit | | `EUR`, `USD`, `pct` (0 to 100), `ratio` (0 to 1), `count`, `score`, ... |
+| value_text | one of the two | a non-numeric value, e.g. a rating (`wide`) |
+| source_url, notes | | where the figure is printed |
+
+A record is a company, metric and date. Entering the same record again with a new
+`published_at` (a revised estimate, an updated target) stores a new version, so
+`data.observations("prosus", metric="eps_estimate", as_of="2026-07-01")` returns what was
+known on that day. Example (illustrative values, not real figures):
+
+```
+prosus,target_price,2026-11-20,2026-11-20,48,,EUR,,https://example.com/broker-note.pdf,12-month target
+prosus,net_cash,2026-09-30,2026-11-24,15.2,billion,USD,,https://example.com/interim-results.pdf#page=4,
+tencent,moat_rating,2026-10-01,2026-10-15,,,,wide,https://example.com/moat-report.pdf,
+```
 
 ## publication_dates.csv
 

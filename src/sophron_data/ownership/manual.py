@@ -2,10 +2,12 @@
 
 Figures that no source publishes in machine-readable form (Prosus's stake in Tencent before the
 quarterly workbook starts, NAV from older reports, investee share counts, the publication dates
-of quarterly NAV sheets) are typed into CSV files in the backfill folder (``backfill/`` by default,
-see ``backfill/README.md``) and loaded on every run. Every row carries the publication date and
-URL of the report it came from, so it takes part in point-in-time queries like any other source.
-Amounts are entered as printed in reports (billions, millions, percent) and converted here.
+of quarterly NAV sheets, and any other value per company and date, such as figures from analyst
+or moat reports, in ``observations.csv``) are typed into CSV files in the backfill folder
+(``backfill/`` by default, see ``backfill/README.md``) and loaded on every run. Every row carries
+the publication date and URL of the report it came from, so it takes part in point-in-time
+queries like any other source. Amounts are entered as printed in reports (billions, millions,
+percent) and converted here.
 
 :func:`pdf_candidates` helps with the typing: it lists the lines of a report PDF that mention a
 holding next to a number.
@@ -27,13 +29,33 @@ import pandas as pd
 from sophron_data.collectors.base import Collector, CollectorResult, RunContext
 from sophron_data.config import Settings
 from sophron_data.provenance import PublishedBasis
-from sophron_data.schemas import HOLDCO_NAV, HOLDINGS_STAKE, SHARES_OUTSTANDING, TableSpec
+from sophron_data.schemas import (
+    HOLDCO_NAV,
+    HOLDINGS_STAKE,
+    OBSERVATIONS,
+    SHARES_OUTSTANDING,
+    TableSpec,
+)
 
 SOURCE = "manual"
 NAV_FILE = "holdco_nav.csv"
 STAKES_FILE = "holdings_stake.csv"
 SHARES_FILE = "shares_outstanding.csv"
+OBSERVATIONS_FILE = "observations.csv"
 PUBLICATION_DATES_FILE = "publication_dates.csv"
+
+SCALES: Mapping[str, float] = {
+    "": 1.0,
+    "thousand": 1e3,
+    "k": 1e3,
+    "million": 1e6,
+    "m": 1e6,
+    "billion": 1e9,
+    "bn": 1e9,
+}
+"""Multipliers for the ``scale`` column of ``observations.csv``."""
+
+_METRIC = re.compile(r"[a-z][a-z0-9_]*")
 
 _FIGURE = re.compile(r"\d[\d\s,.]*\s*(%|per\s?cent|million|billion|bn\b|m\b)", re.IGNORECASE)
 
@@ -96,6 +118,11 @@ PUBLICATION_DATES_LAYOUT = CsvLayout(
     PUBLICATION_DATES_FILE,
     required=("parent_id", "as_of_date", "source", "published_at"),
     optional=("source_url", "notes"),
+)
+OBSERVATIONS_LAYOUT = CsvLayout(
+    OBSERVATIONS_FILE,
+    required=("company_id", "metric", "date", "published_at"),
+    optional=("value", "scale", "unit", "value_text", "source_url", "notes"),
 )
 
 
@@ -289,6 +316,43 @@ def load_shares_outstanding(
     return pd.DataFrame(records, columns=SHARES_OUTSTANDING.column_names)
 
 
+def load_observations(
+    content: bytes, settings: Settings, provenance: Mapping[str, Any]
+) -> pd.DataFrame:
+    """Any value per company and date. ``value`` is multiplied by ``scale`` (blank, thousand,
+    million or billion), so money can be typed as printed and is stored in full units.
+
+    ``date`` may come after ``published_at``: an estimate is stated for a future period end, and
+    each revision of it is a new version of the same record."""
+    records = []
+    for row in read_rows(content, OBSERVATIONS_LAYOUT):
+        day = row.required_date("date")
+        published_at = row.required_date("published_at")
+        metric = row.required_text("metric")
+        if not _METRIC.fullmatch(metric):
+            raise row.error("metric", f"use a snake_case name such as target_price: {metric!r}")
+        scale_name = (row.text("scale") or "").lower()
+        if scale_name not in SCALES:
+            raise row.error("scale", f"expected one of {sorted(n for n in SCALES if n)}")
+        value = row.number("value", SCALES[scale_name])
+        value_text = row.text("value_text")
+        if value is None and value_text is None:
+            raise row.error("value", "a value or a value_text is required")
+        records.append(
+            {
+                "company_id": _check_company(row, "company_id", settings),
+                "metric": metric,
+                "date": day,
+                "value": value,
+                "value_text": value_text,
+                "unit": row.text("unit"),
+                "notes": row.text("notes"),
+                **_provenance(row, published_at, provenance),
+            }
+        )
+    return pd.DataFrame(records, columns=OBSERVATIONS.column_names)
+
+
 @dataclass(frozen=True, slots=True)
 class PublicationDate:
     """When the report behind ``(parent_id, as_of_date, source)`` was first published."""
@@ -325,51 +389,72 @@ def publication_dates(settings: Settings) -> dict[tuple[str, date, str], Publica
 
 
 Loader = Callable[[bytes, Settings, Mapping[str, Any]], pd.DataFrame]
-LOADERS: tuple[tuple[str, TableSpec, Loader], ...] = (
-    (NAV_FILE, HOLDCO_NAV, load_holdco_nav),
-    (STAKES_FILE, HOLDINGS_STAKE, load_holdings_stake),
-    (SHARES_FILE, SHARES_OUTSTANDING, load_shares_outstanding),
+
+
+@dataclass(frozen=True)
+class BackfillFile:
+    """A CSV file of the backfill folder and the table its rows go to."""
+
+    file_name: str
+    spec: TableSpec
+    load: Loader
+
+    def __str__(self) -> str:
+        return self.file_name
+
+
+BACKFILL_FILES: tuple[BackfillFile, ...] = (
+    BackfillFile(NAV_FILE, HOLDCO_NAV, load_holdco_nav),
+    BackfillFile(STAKES_FILE, HOLDINGS_STAKE, load_holdings_stake),
+    BackfillFile(SHARES_FILE, SHARES_OUTSTANDING, load_shares_outstanding),
+    BackfillFile(OBSERVATIONS_FILE, OBSERVATIONS, load_observations),
 )
 
 
-class ManualCollector(Collector):
+class ManualCollector(Collector[BackfillFile]):
     """Loads the backfill CSV files. Rows already stored are skipped, so it runs every time."""
 
     name = "manual"
+    tables = (HOLDCO_NAV, HOLDINGS_STAKE, SHARES_OUTSTANDING, OBSERVATIONS)
+    jobs = ("daily", "weekly")
+    requires = "backfill CSV files (manual.directory)"
 
     def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
         directory = Path(ctx.settings.manual.directory)
         if not directory.is_dir():
+            result = self.new_result()
             result.warnings.append(f"backfill folder {directory} not found")
             return result
-        for file_name, spec, loader in LOADERS:
-            path = directory / file_name
-            if not path.is_file():
-                continue
-            try:
-                content = path.read_bytes()
-                raw, retrieved_at = ctx.save_raw(
-                    source=SOURCE,
-                    dataset=spec.name,
-                    key=path.stem,
-                    payload=content,
-                    extension="csv",
-                )
-                provenance = {
-                    "source": SOURCE,
-                    "retrieved_at": retrieved_at,
-                    "collector_version": self.version,
-                    "raw_ref": raw.path,
-                }
-                self.write(ctx, result, spec, loader(content, ctx.settings, provenance))
-            except Exception as exc:
-                self.fail(result, file_name, exc)
+        result = super().run(ctx, full=full)
         try:
             publication_dates(ctx.settings)  # validated here; applied by the quarterly collector
         except Exception as exc:
             self.fail(result, PUBLICATION_DATES_FILE, exc)
         return result
+
+    def targets(self, ctx: RunContext) -> list[BackfillFile]:
+        directory = Path(ctx.settings.manual.directory)
+        return [f for f in BACKFILL_FILES if (directory / f.file_name).is_file()]
+
+    def collect(
+        self, ctx: RunContext, result: CollectorResult, target: BackfillFile, *, full: bool
+    ) -> None:
+        path = Path(ctx.settings.manual.directory) / target.file_name
+        content = path.read_bytes()
+        raw, retrieved_at = ctx.save_raw(
+            source=SOURCE,
+            dataset=target.spec.name,
+            key=path.stem,
+            payload=content,
+            extension="csv",
+        )
+        provenance = {
+            "source": SOURCE,
+            "retrieved_at": retrieved_at,
+            "collector_version": self.version,
+            "raw_ref": raw.path,
+        }
+        self.write(ctx, result, target.spec, target.load(content, ctx.settings, provenance))
 
 
 @dataclass(frozen=True, slots=True)

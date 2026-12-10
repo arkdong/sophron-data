@@ -39,7 +39,7 @@ from sophron_data.ownership.report import (
     write_report,
 )
 from sophron_data.provenance import Provenance, PublishedBasis
-from sophron_data.schemas import HOLDCO_NAV
+from sophron_data.schemas import HOLDCO_NAV, HOLDCO_NAV_ITEMS, HOLDINGS_STAKE
 
 SOURCE = "prosus_quarterly_nav"
 _SHEET_NAME = re.compile(r"^NAV\s*-\s*([A-Za-z]+)\s+(\d{4})$")
@@ -154,28 +154,21 @@ def _cell_number(row: Sequence[Any], col: int | None) -> float | None:
     return parse_number(row[col])
 
 
-class QuarterlyNavCollector(Collector):
+class QuarterlyNavCollector(Collector[Holding]):
     """Stores every sheet of the quarterly NAV workbook (re-read on every run; unchanged sheets
     are not stored again)."""
 
     name = "quarterly_nav"
+    tables = (HOLDCO_NAV, HOLDCO_NAV_ITEMS, HOLDINGS_STAKE)
+    jobs = ("daily",)
+    requires = "holdings with a quarterly_nav_url or nav_page"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        holdings = [
-            h for h in ctx.settings.holdings if h.quarterly_nav_url or h.nav_page is not None
-        ]
-        if not holdings:
-            result.warnings.append("no holding has a quarterly_nav_url or nav_page configured")
-            return result
-        for holding in holdings:
-            try:
-                self._collect(ctx, result, holding)
-            except Exception as exc:
-                self.fail(result, holding.parent, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[Holding]:
+        return [h for h in ctx.settings.holdings if h.quarterly_nav_url or h.nav_page is not None]
 
-    def _collect(self, ctx: RunContext, result: CollectorResult, holding: Holding) -> None:
+    def collect(
+        self, ctx: RunContext, result: CollectorResult, holding: Holding, *, full: bool
+    ) -> None:
         url = holding.quarterly_nav_url or self._discover(ctx, holding)
         content = ctx.http.get_bytes(url)
         raw, retrieved_at = ctx.save_raw(

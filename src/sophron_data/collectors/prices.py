@@ -16,7 +16,7 @@ import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, tzinfo
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 from urllib.parse import quote
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -27,6 +27,8 @@ from sophron_data.collectors.base import Collector, CollectorResult, RunContext
 from sophron_data.config import PricesConfig, Settings
 from sophron_data.provenance import PublishedBasis
 from sophron_data.schemas import FX_DAILY, PRICES_DAILY, SHARES_OUTSTANDING
+
+T = TypeVar("T")
 
 BAR_COLUMNS: tuple[str, ...] = (
     "open",
@@ -346,7 +348,7 @@ def shares_frame(
     return frame.reindex(columns=SHARES_OUTSTANDING.column_names)
 
 
-class MarketDataCollector(Collector):
+class MarketDataCollector(Collector[T]):
     """Base of the collectors that read from a :class:`PriceProvider`."""
 
     def __init__(self, provider: PriceProvider | None = None) -> None:
@@ -374,27 +376,18 @@ class MarketDataCollector(Collector):
         return raw.path, retrieved_at
 
 
-class PricesCollector(MarketDataCollector):
+class PricesCollector(MarketDataCollector[str]):
     """Daily bars for every configured listing (``companies[].tickers`` and investee tickers)."""
 
     name = "prices"
+    tables = (PRICES_DAILY,)
+    jobs = ("daily",)
+    requires = "price tickers (companies[].tickers)"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        symbols = ctx.settings.price_tickers()
-        if not symbols:
-            result.warnings.append("no price tickers configured")
-            return result
-        for symbol in symbols:
-            try:
-                self._collect(ctx, result, symbol, full=full)
-            except Exception as exc:  # one symbol failing must not stop the others
-                self.fail(result, symbol, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[str]:
+        return ctx.settings.price_tickers()
 
-    def _collect(
-        self, ctx: RunContext, result: CollectorResult, symbol: str, *, full: bool
-    ) -> None:
+    def collect(self, ctx: RunContext, result: CollectorResult, symbol: str, *, full: bool) -> None:
         config = ctx.settings.prices
         stored = ctx.store.read(
             PRICES_DAILY,
@@ -421,30 +414,19 @@ class PricesCollector(MarketDataCollector):
         self.write(ctx, result, PRICES_DAILY, frame)
 
 
-class FxCollector(MarketDataCollector):
+class FxCollector(MarketDataCollector[str]):
     """Daily FX closes for ``prices.fx_pairs``."""
 
     name = "fx"
+    tables = (FX_DAILY,)
+    jobs = ("daily",)
+    requires = "FX pairs (prices.fx_pairs)"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        for pair in ctx.settings.prices.fx_pairs:
-            try:
-                base, quote_currency = pair.split("/")
-                self._collect(ctx, result, base, quote_currency, full=full)
-            except Exception as exc:
-                self.fail(result, pair, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[str]:
+        return list(ctx.settings.prices.fx_pairs)
 
-    def _collect(
-        self,
-        ctx: RunContext,
-        result: CollectorResult,
-        base: str,
-        quote_currency: str,
-        *,
-        full: bool,
-    ) -> None:
+    def collect(self, ctx: RunContext, result: CollectorResult, pair: str, *, full: bool) -> None:
+        base, quote_currency = pair.split("/")
         stored = ctx.store.read(
             FX_DAILY,
             columns=["date"],
@@ -470,27 +452,25 @@ class FxCollector(MarketDataCollector):
         self.write(ctx, result, FX_DAILY, frame)
 
 
-class SharesOutstandingCollector(MarketDataCollector):
+class SharesOutstandingCollector(MarketDataCollector[tuple[str, str]]):
     """Shares outstanding of every investee, used to turn shares held into % owned."""
 
     name = "shares_outstanding"
+    tables = (SHARES_OUTSTANDING,)
+    jobs = ("daily",)
+    requires = "investees with a price ticker (holdings[].investees)"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        listings = list(investee_listings(ctx.settings))
-        if not listings:
-            result.warnings.append("no investees with a price ticker configured")
-            return result
-        for company_id, symbol in listings:
-            try:
-                self._collect(ctx, result, company_id, symbol, full=full)
-            except Exception as exc:
-                self.fail(result, f"{company_id} ({symbol})", exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[tuple[str, str]]:
+        return list(investee_listings(ctx.settings))
 
-    def _collect(
-        self, ctx: RunContext, result: CollectorResult, company_id: str, symbol: str, *, full: bool
+    def label(self, target: tuple[str, str]) -> str:
+        company_id, symbol = target
+        return f"{company_id} ({symbol})"
+
+    def collect(
+        self, ctx: RunContext, result: CollectorResult, target: tuple[str, str], *, full: bool
     ) -> None:
+        company_id, symbol = target
         stored = ctx.store.read(
             SHARES_OUTSTANDING,
             columns=["as_of_date"],

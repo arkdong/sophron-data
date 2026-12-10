@@ -1,13 +1,20 @@
-"""Shared plumbing for collectors: the run context, results and the collector interface."""
+"""The source (collector) interface, the run context and run results.
+
+Every source has the same shape (see :class:`Collector`): it names the tables it writes and the
+jobs that run it, lists its *targets* from the configuration (companies with an LEI, price
+symbols, FX pairs, holdings, ...) and *collects* one target at a time: fetch, archive the raw
+payload, parse into rows with provenance, write. The base class runs the loop, so one failing
+target never stops the others.
+"""
 
 from __future__ import annotations
 
 import abc
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import ClassVar
+from typing import ClassVar, Generic, TypeVar
 
 import pandas as pd
 
@@ -16,6 +23,8 @@ from sophron_data.config import Settings
 from sophron_data.http import HttpClient
 from sophron_data.schemas import TableSpec
 from sophron_data.storage import AppendResult, RawObject, Store
+
+T = TypeVar("T")
 
 
 def utc_now() -> datetime:
@@ -79,10 +88,25 @@ class CollectorResult:
         self.errors.extend(other.errors)
 
 
-class Collector(abc.ABC):
-    """A data source that writes rows into one or more tables."""
+class Collector(abc.ABC, Generic[T]):
+    """A source adapter: collects each of its targets and writes rows into tables.
+
+    A source declares:
+
+    * ``name`` - the step name used by ``sophron-data run`` and in run records;
+    * ``tables`` - the tables it writes;
+    * ``jobs`` - the scheduled jobs that run it (``daily``, ``weekly``; none = on demand only);
+    * ``requires`` - the configuration it collects for, shown when there is nothing to collect;
+    * ``supplementary`` - failures are warnings, not errors (rate-limited, best-effort sources);
+
+    and implements :meth:`targets` and :meth:`collect`. Register the class in
+    :data:`sophron_data.runner.SOURCES`.
+    """
 
     name: ClassVar[str]
+    tables: ClassVar[tuple[TableSpec, ...]] = ()
+    jobs: ClassVar[tuple[str, ...]] = ()
+    requires: ClassVar[str] = "targets"
     supplementary: ClassVar[bool] = False
     """Failures of supplementary sources are reported as warnings, not errors."""
 
@@ -97,8 +121,34 @@ class Collector(abc.ABC):
         return CollectorResult(self.name, supplementary=self.supplementary)
 
     @abc.abstractmethod
+    def targets(self, ctx: RunContext) -> Iterable[T]:
+        """What to collect for, from the configuration (companies, symbols, pairs, ...)."""
+
+    @abc.abstractmethod
+    def collect(self, ctx: RunContext, result: CollectorResult, target: T, *, full: bool) -> None:
+        """Collect one target: fetch, archive the raw payload, parse and :meth:`write` rows.
+
+        ``full`` re-fetches the whole history instead of an incremental update. Raise on
+        failure; :meth:`run` records the error and carries on with the next target.
+        """
+
+    def label(self, target: T) -> str:
+        """How a target is named in warnings and errors."""
+        return str(target)
+
     def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        """Collect new data. ``full`` re-fetches history instead of an incremental update."""
+        """Collect every target; a failing target is recorded and the others still run."""
+        result = self.new_result()
+        targets = list(self.targets(ctx))
+        if not targets:
+            result.warnings.append(f"nothing to collect: no {self.requires} configured")
+            return result
+        for target in targets:
+            try:
+                self.collect(ctx, result, target, full=full)
+            except Exception as exc:  # one target failing must not stop the others
+                self.fail(result, self.label(target), exc)
+        return result
 
     def write(
         self, ctx: RunContext, result: CollectorResult, spec: TableSpec, frame: pd.DataFrame
@@ -112,7 +162,8 @@ class Collector(abc.ABC):
         return appended
 
     def fail(self, result: CollectorResult, item: str, exc: BaseException) -> None:
-        """Record a failure for one item (company, file, ...) and keep going with the rest."""
+        """Record a failure for one item (company, file, ...); a supplementary source records
+        it as a warning."""
         message = f"{item}: {type(exc).__name__}: {exc}"
         self.log.error("%s failed: %s", self.name, message, exc_info=exc)
         if self.supplementary:

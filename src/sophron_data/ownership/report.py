@@ -515,7 +515,7 @@ def _published_stakes(
 
 
 def write_report(
-    collector: Collector,
+    collector: Collector[Any],
     ctx: RunContext,
     result: CollectorResult,
     report: NavReport,

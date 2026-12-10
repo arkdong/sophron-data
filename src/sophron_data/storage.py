@@ -198,9 +198,9 @@ class Store:
 
     def append(self, spec: TableSpec, frame: pd.DataFrame) -> AppendResult:
         """Append rows that are not already in the table (by content hash)."""
-        table = spec.conform(frame)
-        if table.num_rows == 0:
+        if len(frame) == 0:  # nothing to validate or write, whatever its columns
             return AppendResult(spec.name, 0, 0)
+        table = spec.conform(frame)
         hashes = row_hashes(table, spec.hash_columns)
         table = table.append_column(ROW_HASH_FIELD, hashes)
 

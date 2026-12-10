@@ -1,10 +1,24 @@
-"""Table definitions: columns, types, keys and how versions of a row relate.
+"""Table definitions: the contract every table in the store follows.
+
+Each table declares, besides its columns:
+
+* ``entity`` - the column(s) naming what a row is about, and ``entity_kind``: ``company`` (a
+  company id from the configuration), ``ticker`` (a price-source symbol of a company), or another
+  label such as ``fx_pair``. The research API maps company ids and tickers onto these columns, so
+  ``get("prices_daily", "tencent")`` and ``get("news_articles", "0700.HK")`` both work;
+* ``date_column`` - the date the row describes (trading day, valuation date, period end, ...);
+* ``key`` - what identifies a record, and ``pit_key`` - what identifies the measured quantity
+  across publications (defaults to ``key``).
+
+Every table also carries the same provenance columns (see :mod:`sophron_data.provenance`).
 
 Tables are append-only. A *record* is identified by the table's ``key``; every time a source
 publishes a different value for the same record, a new row (a new *version*) is appended. The
-``latest`` view keeps the newest version per key, ordered by ``published_at`` then
-``retrieved_at``. Point-in-time queries keep, per ``pit_key``, the newest version that had been
+``latest`` view keeps the newest version per key, ordered by ``retrieved_at`` then
+``published_at``. Point-in-time queries keep, per ``pit_key``, the newest version that had been
 published on the requested date.
+
+To add a table, define a :class:`TableSpec` below and add it to :data:`TABLES`.
 """
 
 from __future__ import annotations
@@ -18,13 +32,23 @@ from typing import Any, cast
 
 import pandas as pd
 import pyarrow as pa
+import pyarrow.compute as pc
 
 from sophron_data.provenance import (
     HASH_EXCLUDED_COLUMNS,
     PROVENANCE_COLUMNS,
     PROVENANCE_FIELDS,
     ROW_HASH_FIELD,
+    PublishedBasis,
 )
+
+COMPANY = "company"
+"""Entity kind: the entity column holds company ids from the configuration."""
+
+TICKER = "ticker"
+"""Entity kind: the entity column holds price-source symbols (a company's listings)."""
+
+_BASES = frozenset(basis.value for basis in PublishedBasis)
 
 
 class SchemaError(ValueError):
@@ -54,6 +78,12 @@ class TableSpec:
     key: tuple[str, ...]
     pit_key: tuple[str, ...] | None = None
     date_column: str | None = None
+    entity: tuple[str, ...] = ()
+    """Column(s) naming what a row is about; several columns form one ``a/b`` value (FX pairs)."""
+
+    entity_kind: str = COMPANY
+    """:data:`COMPANY`, :data:`TICKER`, or a label for other identifiers (``fx_pair``, ...)."""
+
     _names: frozenset[str] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -62,7 +92,8 @@ class TableSpec:
         if overlap:
             raise SchemaError(f"{self.name}: columns clash with provenance columns: {overlap}")
         all_names = set(names) | set(PROVENANCE_COLUMNS)
-        for group_name, group in (("key", self.key), ("pit_key", self.pit_key or ())):
+        groups = (("key", self.key), ("pit_key", self.pit_key or ()), ("entity", self.entity))
+        for group_name, group in groups:
             missing = set(group) - all_names
             if missing:
                 raise SchemaError(f"{self.name}: {group_name} refers to unknown columns {missing}")
@@ -74,6 +105,21 @@ class TableSpec:
     def point_in_time_key(self) -> tuple[str, ...]:
         """Columns identifying the measured quantity across publications."""
         return self.pit_key or self.key
+
+    @property
+    def entity_label(self) -> str:
+        """The entity column(s) as shown to users, e.g. ``ticker`` or ``base/quote``."""
+        return "/".join(self.entity)
+
+    @property
+    def order_by(self) -> tuple[str, ...]:
+        """Default row order: entity, then the key (with the date first if the key lacks it)."""
+        dated = (self.date_column,) if self.date_column and self.date_column not in self.key else ()
+        return tuple(dict.fromkeys((*self.entity, *dated, *self.key)))
+
+    def column(self, name: str) -> Column | None:
+        """The data column called ``name`` (None for provenance columns and unknown names)."""
+        return next((c for c in self.columns if c.name == name), None)
 
     @property
     def column_names(self) -> list[str]:
@@ -123,6 +169,12 @@ class TableSpec:
         ]
         if null_required:
             raise SchemaError(f"{self.name}: nulls in required columns {null_required}")
+        unknown_bases = set(pc.unique(table.column("published_at_basis")).to_pylist()) - _BASES
+        if unknown_bases:
+            raise SchemaError(
+                f"{self.name}: unknown published_at_basis {sorted(unknown_bases)}; "
+                f"use a PublishedBasis value: {sorted(_BASES)}"
+            )
         return table
 
     def empty_table(self) -> pa.Table:
@@ -238,6 +290,8 @@ PRICES_DAILY = TableSpec(
     ),
     key=("ticker", "date"),
     date_column="date",
+    entity=("ticker",),
+    entity_kind=TICKER,
 )
 
 FX_DAILY = TableSpec(
@@ -252,6 +306,8 @@ FX_DAILY = TableSpec(
     ),
     key=("base", "quote", "date"),
     date_column="date",
+    entity=("base", "quote"),
+    entity_kind="fx_pair",
 )
 
 FILINGS_INDEX = TableSpec(
@@ -273,6 +329,7 @@ FILINGS_INDEX = TableSpec(
     ),
     key=("entity_id", "filing_id"),
     date_column="filing_date",
+    entity=("company_id",),
 )
 
 FUNDAMENTALS_FACTS = TableSpec(
@@ -321,6 +378,7 @@ FUNDAMENTALS_FACTS = TableSpec(
         "dimensions",
     ),
     date_column="period_end",
+    entity=("company_id",),
 )
 
 HOLDCO_NAV = TableSpec(
@@ -346,6 +404,7 @@ HOLDCO_NAV = TableSpec(
     key=("parent_id", "as_of_date", "source"),
     pit_key=("parent_id", "as_of_date", "source"),
     date_column="as_of_date",
+    entity=("parent_id",),
 )
 
 HOLDCO_NAV_ITEMS = TableSpec(
@@ -371,6 +430,7 @@ HOLDCO_NAV_ITEMS = TableSpec(
     ),
     key=("parent_id", "as_of_date", "source", "category", "segment", "item"),
     date_column="as_of_date",
+    entity=("parent_id",),
 )
 
 HOLDINGS_STAKE = TableSpec(
@@ -398,6 +458,7 @@ HOLDINGS_STAKE = TableSpec(
     ),
     key=("parent_id", "investee_id", "as_of_date", "method", "source"),
     date_column="as_of_date",
+    entity=("parent_id",),
 )
 
 SHARES_OUTSTANDING = TableSpec(
@@ -411,6 +472,7 @@ SHARES_OUTSTANDING = TableSpec(
     ),
     key=("company_id", "as_of_date", "source"),
     date_column="as_of_date",
+    entity=("company_id",),
 )
 
 NEWS_ARTICLES = TableSpec(
@@ -429,6 +491,7 @@ NEWS_ARTICLES = TableSpec(
     ),
     key=("company_id", "url"),
     date_column="seen_at",
+    entity=("company_id",),
 )
 
 NEWS_TONE_DAILY = TableSpec(
@@ -443,6 +506,7 @@ NEWS_TONE_DAILY = TableSpec(
     ),
     key=("company_id", "date"),
     date_column="date",
+    entity=("company_id",),
 )
 
 COST_OF_CAPITAL = TableSpec(
@@ -457,6 +521,34 @@ COST_OF_CAPITAL = TableSpec(
         _col("file_name", _STR),
     ),
     key=("region", "industry", "metric", "dataset_year"),
+    entity=("industry",),
+    entity_kind="industry",
+)
+
+OBSERVATIONS = TableSpec(
+    name="observations",
+    description=(
+        "Values per company and date that have no table of their own: figures typed in from "
+        "analyst or moat reports, KPIs, scores, or a simple series from a new source. One row "
+        "per company, metric, date and source."
+    ),
+    columns=(
+        _col("company_id", _STR, False, "Company id from the configuration"),
+        _col("metric", _STR, False, "snake_case name, e.g. moat_rating, target_price"),
+        _col(
+            "date",
+            _DATE,
+            False,
+            "Date the value is for: as-of date or period end (future for estimates)",
+        ),
+        _col("value", _F64, description="Numeric value in `unit` (money in full units)"),
+        _col("value_text", _STR, description="Non-numeric value, e.g. a rating"),
+        _col("unit", _STR, description="EUR, USD, pct (0-100), ratio (0-1), count, score, ..."),
+        _col("notes", _STR),
+    ),
+    key=("company_id", "metric", "date", "source"),
+    date_column="date",
+    entity=("company_id",),
 )
 
 TABLES: Mapping[str, TableSpec] = {
@@ -473,8 +565,10 @@ TABLES: Mapping[str, TableSpec] = {
         NEWS_ARTICLES,
         NEWS_TONE_DAILY,
         COST_OF_CAPITAL,
+        OBSERVATIONS,
     )
 }
+"""Every table in the store, by name. A new table is defined above and added here."""
 
 
 def get_table(name: str) -> TableSpec:

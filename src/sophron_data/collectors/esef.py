@@ -25,23 +25,18 @@ FORM = "ESEF-AFR"
 _CORE_DIMENSIONS = frozenset({"concept", "entity", "period", "unit", "noteId"})
 
 
-class EsefCollector(Collector):
+class EsefCollector(Collector[Company]):
+    """ESEF annual reports (filing index and XBRL facts) of every company with an ``lei``."""
+
     name = "esef"
+    tables = (FILINGS_INDEX, FUNDAMENTALS_FACTS)
+    jobs = ("weekly",)
+    requires = "companies with an lei"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        companies = [c for c in ctx.settings.companies if c.lei]
-        if not companies:
-            result.warnings.append("no companies with an LEI configured")
-            return result
-        for company in companies:
-            try:
-                self._collect_company(ctx, result, company, full=full)
-            except Exception as exc:  # one company failing must not stop the others
-                self.fail(result, company.id, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[Company]:
+        return [c for c in ctx.settings.companies if c.lei]
 
-    def _collect_company(
+    def collect(
         self, ctx: RunContext, result: CollectorResult, company: Company, *, full: bool
     ) -> None:
         assert company.lei is not None

@@ -1,5 +1,11 @@
 """Configuration: storage location, company universe, holdings and per-source options.
 
+The company universe is the entity registry of the data layer: every company has an ``id`` used
+in every table and API call, and one identifier per source that should cover it (``tickers`` for
+prices, ``lei`` for ESEF filings, ``cik``/``sec_ticker`` for SEC EDGAR, ``news_query`` for GDELT,
+``ids`` for anything else). A source collects for exactly the companies that have its identifier,
+so adding a company, or a source to a company, is a configuration change.
+
 Settings come from a YAML file (``sophron.yaml`` by default) plus environment variables for
 anything deployment-specific or secret:
 
@@ -81,6 +87,10 @@ class HttpConfig(_Model):
 
 
 class Company(_Model):
+    """A company the data layer collects for (an entity). Its ``id`` names it in every table."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, coerce_numbers_to_str=True)
+
     id: CompanyId
     name: str
     cik: int | None = None
@@ -96,7 +106,10 @@ class Company(_Model):
     """Price-source symbols; the first one is the primary listing."""
 
     news_query: str | None = None
-    """GDELT query, e.g. ``("Prosus" OR "Naspers")``. Defaults to the quoted company name."""
+    """GDELT query, e.g. ``"Prosus"`` or ``("Prosus" OR "Naspers")``; no query, no news."""
+
+    ids: dict[str, str] = Field(default_factory=dict)
+    """Other identifiers by scheme (``isin``, ``figi``, ...) for sources that need them."""
 
     @field_validator("lei")
     @classmethod
@@ -105,13 +118,22 @@ class Company(_Model):
             raise ValueError(f"not a valid LEI: {value!r}")
         return value
 
+    def __str__(self) -> str:
+        return self.id
+
     @property
     def primary_ticker(self) -> str | None:
         return self.tickers[0] if self.tickers else None
 
-    @property
-    def gdelt_query(self) -> str:
-        return self.news_query or f'"{self.name}"'
+    def identifier(self, scheme: str) -> str | None:
+        """The company's identifier in ``scheme``: ``cik``, ``sec_ticker``, ``lei``,
+        ``news_query``, ``ticker`` (the primary listing) or a key of ``ids``."""
+        if scheme == "ticker":
+            return self.primary_ticker
+        if scheme in ("cik", "sec_ticker", "lei", "news_query"):
+            value = getattr(self, scheme)
+            return None if value is None else str(value)
+        return self.ids.get(scheme)
 
 
 class NavPageConfig(_Model):
@@ -135,6 +157,8 @@ class Investee(_Model):
 
 
 class Holding(_Model):
+    """A holding company whose NAV and stakes in listed investees are tracked."""
+
     parent: CompanyId
     reporting_currency: Currency = "USD"
     nav_per_share_currency: Currency = "EUR"
@@ -143,6 +167,9 @@ class Holding(_Model):
     """Workbook with the quarterly NAV history. Discovered from the NAV page when not set."""
 
     investees: list[Investee] = Field(default_factory=list)
+
+    def __str__(self) -> str:
+        return self.parent
 
 
 class EdgarConfig(_Model):
@@ -263,6 +290,31 @@ class Settings(_Model):
         for holding in self.holdings:
             tickers.extend(i.ticker for i in holding.investees if i.ticker)
         return list(dict.fromkeys(tickers))
+
+    def listings(self, company_id: str) -> list[str]:
+        """Price symbols of one company: its ``tickers`` plus investee ticker overrides."""
+        tickers = list(self.company(company_id).tickers)
+        for holding in self.holdings:
+            tickers.extend(
+                i.ticker for i in holding.investees if i.company == company_id and i.ticker
+            )
+        return list(dict.fromkeys(tickers))
+
+    def find_company(self, name: str) -> tuple[Company, str] | None:
+        """The company called ``name`` (its id, any case) or listed as ``name`` (a ticker or
+        ``sec_ticker``, any case), with how it matched: ``"id"`` or the matching symbol."""
+        wanted = name.strip()
+        for company in self.companies:
+            if company.id == wanted.lower():
+                return company, "id"
+        upper = wanted.upper()
+        for company in self.companies:
+            for ticker in self.listings(company.id):
+                if ticker.upper() == upper:
+                    return company, ticker
+            if company.sec_ticker and company.sec_ticker.upper() == upper:
+                return company, company.sec_ticker
+        return None
 
     def investee_ticker(self, investee: Investee) -> str | None:
         return investee.ticker or self.company(investee.company).primary_ticker

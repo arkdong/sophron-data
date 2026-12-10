@@ -26,6 +26,7 @@ from sophron_data.ownership.report import (
     write_report,
 )
 from sophron_data.provenance import Provenance, PublishedBasis
+from sophron_data.schemas import HOLDCO_NAV, HOLDCO_NAV_ITEMS, HOLDINGS_STAKE
 
 SOURCE = "prosus_nav_page"
 _TABLE_PREFIX = "nav_rprt_Table_"
@@ -151,25 +152,20 @@ ParseFunction = Callable[..., NavReport]
 PARSERS: dict[str, ParseFunction] = {"prosus": parse_nav_page}
 
 
-class NavPageCollector(Collector):
+class NavPageCollector(Collector[Holding]):
     """Fetches each configured NAV page and stores the statement it shows today."""
 
     name = "nav_page"
+    tables = (HOLDCO_NAV, HOLDCO_NAV_ITEMS, HOLDINGS_STAKE)
+    jobs = ("daily",)
+    requires = "holdings with a nav_page"
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
-        holdings = [h for h in ctx.settings.holdings if h.nav_page is not None]
-        if not holdings:
-            result.warnings.append("no holding has a nav_page configured")
-            return result
-        for holding in holdings:
-            try:
-                self._collect(ctx, result, holding)
-            except Exception as exc:
-                self.fail(result, holding.parent, exc)
-        return result
+    def targets(self, ctx: RunContext) -> list[Holding]:
+        return [h for h in ctx.settings.holdings if h.nav_page is not None]
 
-    def _collect(self, ctx: RunContext, result: CollectorResult, holding: Holding) -> None:
+    def collect(
+        self, ctx: RunContext, result: CollectorResult, holding: Holding, *, full: bool
+    ) -> None:
         assert holding.nav_page is not None
         url = holding.nav_page.url
         body = ctx.http.get_bytes(url)

@@ -1,0 +1,2 @@
+# Any other value per company and date (analyst targets, ratings, KPIs, estimates); see README.md.
+company_id,metric,date,published_at,value,scale,unit,value_text,source_url,notes

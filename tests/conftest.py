@@ -122,6 +122,7 @@ def settings(backfill_dir: Path, tmp_path: Path) -> Settings:
                     "name": "Prosus",
                     "lei": "635400Z5LQ5F9OLVT688",
                     "tickers": ["PRX.AS"],
+                    "news_query": '"Prosus"',
                 },
                 {"id": "tencent", "name": "Tencent", "tickers": ["0700.HK"]},
                 {"id": "apple", "name": "Apple", "sec_ticker": "AAPL"},

@@ -27,35 +27,37 @@ COMPANYFACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.jso
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{document}"
 
 
-class EdgarCollector(Collector):
-    name = "edgar"
+class EdgarCollector(Collector[Company]):
+    """Filing index and XBRL facts of every company with a ``cik`` or ``sec_ticker``."""
 
-    def run(self, ctx: RunContext, *, full: bool = False) -> CollectorResult:
-        result = self.new_result()
+    name = "edgar"
+    tables = (FILINGS_INDEX, FUNDAMENTALS_FACTS)
+    jobs = ("weekly",)
+    requires = "companies with a cik or sec_ticker"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._tickers: dict[str, int] | None = None
+
+    def targets(self, ctx: RunContext) -> list[Company]:
         companies = [c for c in ctx.settings.companies if c.cik is not None or c.sec_ticker]
-        if not companies:
-            result.warnings.append("no companies with a cik or sec_ticker configured")
-            return result
-        if not ctx.settings.http.sec_user_agent:
+        if companies and not ctx.settings.http.sec_user_agent:
             raise ConfigError(
                 "SEC EDGAR requires a User-Agent with contact details: set SOPHRON_SEC_USER_AGENT "
                 "(e.g. 'Sophron Research data@example.com')"
             )
-        ticker_map: dict[str, int] | None = None
-        for company in companies:
-            try:
-                cik = company.cik
-                if cik is None:
-                    ticker_map = ticker_map or self._ticker_map(ctx)
-                    cik = resolve_cik(company, ticker_map)
-                self._collect_company(ctx, result, company, cik, full=full)
-            except Exception as exc:  # one company failing must not stop the others
-                self.fail(result, company.id, exc)
-        return result
+        self._tickers = None  # SEC's ticker list is fetched at most once per run, when needed
+        return companies
 
-    def _ticker_map(self, ctx: RunContext) -> dict[str, int]:
-        payload = ctx.http.get_json(TICKERS_URL)
-        return parse_ticker_map(payload)
+    def collect(
+        self, ctx: RunContext, result: CollectorResult, company: Company, *, full: bool
+    ) -> None:
+        cik = company.cik
+        if cik is None:
+            if self._tickers is None:
+                self._tickers = parse_ticker_map(ctx.http.get_json(TICKERS_URL))
+            cik = resolve_cik(company, self._tickers)
+        self._collect_company(ctx, result, company, cik, full=full)
 
     def _collect_company(
         self, ctx: RunContext, result: CollectorResult, company: Company, cik: int, *, full: bool
