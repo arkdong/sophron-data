@@ -1,0 +1,135 @@
+{
+  "collectors": [
+    {
+      "errors": [],
+      "name": "prices",
+      "ok": true,
+      "skipped": {
+        "prices_daily": 2357
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "prices_daily": 673
+      }
+    },
+    {
+      "errors": [],
+      "name": "fx",
+      "ok": true,
+      "skipped": {
+        "fx_daily": 18
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "fx_daily": 3
+      }
+    },
+    {
+      "errors": [],
+      "name": "shares_outstanding",
+      "ok": true,
+      "skipped": {
+        "shares_outstanding": 58
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "shares_outstanding": 0
+      }
+    },
+    {
+      "errors": [],
+      "name": "nav_page",
+      "ok": true,
+      "skipped": {
+        "holdco_nav": 0,
+        "holdco_nav_items": 0,
+        "holdings_stake": 0
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "holdco_nav": 1,
+        "holdco_nav_items": 46,
+        "holdings_stake": 1
+      }
+    },
+    {
+      "errors": [],
+      "name": "quarterly_nav",
+      "ok": true,
+      "skipped": {
+        "holdco_nav": 21,
+        "holdco_nav_items": 875,
+        "holdings_stake": 21
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "holdco_nav": 0,
+        "holdco_nav_items": 0,
+        "holdings_stake": 0
+      }
+    },
+    {
+      "errors": [],
+      "name": "manual",
+      "ok": true,
+      "skipped": {
+        "holdco_nav": 0,
+        "holdings_stake": 0,
+        "observations": 0,
+        "shares_outstanding": 0
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "holdco_nav": 0,
+        "holdings_stake": 0,
+        "observations": 0,
+        "shares_outstanding": 0
+      }
+    },
+    {
+      "errors": [],
+      "name": "stakes",
+      "ok": true,
+      "skipped": {
+        "holdings_stake": 7
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "holdings_stake": 2
+      }
+    },
+    {
+      "errors": [],
+      "name": "news",
+      "ok": true,
+      "skipped": {
+        "news_articles": 0,
+        "news_tone_daily": 2
+      },
+      "supplementary": true,
+      "warnings": [
+        "prosus tone: ValueError: GDELT returned no tone timeline: b'{}'",
+        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261202092547&enddatetime=20261205092547 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261203203000&enddatetime=20261205093153 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
+      ],
+      "written": {
+        "news_articles": 0,
+        "news_tone_daily": 0
+      }
+    }
+  ],
+  "finished_at": "2026-12-11T09:36:24.265699+00:00",
+  "full": false,
+  "job": "daily",
+  "ok": true,
+  "run_id": "20261211T092223Z-af0d84",
+  "started_at": "2026-12-11T09:22:23.291735+00:00"
+}
