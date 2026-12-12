@@ -7,7 +7,7 @@
       "skipped": {},
       "supplementary": false,
       "warnings": [
-        "no companies with a cik or sec_ticker configured"
+        "nothing to collect: no companies with a cik or sec_ticker configured"
       ],
       "written": {}
     },
@@ -16,28 +16,22 @@
       "name": "esef",
       "ok": true,
       "skipped": {
-        "filings_index": 0,
-        "fundamentals_facts": 0
+        "filings_index": 3
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "filings_index": 3,
-        "fundamentals_facts": 2393
+        "filings_index": 0
       }
     },
     {
       "errors": [],
       "name": "damodaran",
       "ok": true,
-      "skipped": {
-        "cost_of_capital": 0
-      },
+      "skipped": {},
       "supplementary": false,
       "warnings": [],
-      "written": {
-        "cost_of_capital": 5184
-      }
+      "written": {}
     },
     {
       "errors": [],
@@ -46,6 +40,7 @@
       "skipped": {
         "holdco_nav": 0,
         "holdings_stake": 0,
+        "observations": 0,
         "shares_outstanding": 0
       },
       "supplementary": false,
@@ -53,6 +48,7 @@
       "written": {
         "holdco_nav": 0,
         "holdings_stake": 0,
+        "observations": 0,
         "shares_outstanding": 0
       }
     },
@@ -61,7 +57,7 @@
       "name": "stakes",
       "ok": true,
       "skipped": {
-        "holdings_stake": 4
+        "holdings_stake": 9
       },
       "supplementary": false,
       "warnings": [],
@@ -70,10 +66,10 @@
       }
     }
   ],
-  "finished_at": "2026-12-05T15:22:40.570861+00:00",
+  "finished_at": "2026-12-12T21:49:19.531367+00:00",
   "full": false,
   "job": "weekly",
   "ok": true,
-  "run_id": "20261205T152227Z-f7f4ab",
-  "started_at": "2026-12-05T15:22:27.119726+00:00"
+  "run_id": "20261212T214825Z-93038a",
+  "started_at": "2026-12-12T21:48:25.191154+00:00"
 }
