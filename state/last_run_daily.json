@@ -5,12 +5,12 @@
       "name": "prices",
       "ok": true,
       "skipped": {
-        "prices_daily": 17
+        "prices_daily": 18
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "prices_daily": 3
+        "prices_daily": 0
       }
     },
     {
@@ -23,7 +23,7 @@
       "supplementary": false,
       "warnings": [],
       "written": {
-        "fx_daily": 3
+        "fx_daily": 0
       }
     },
     {
@@ -44,16 +44,16 @@
       "name": "nav_page",
       "ok": true,
       "skipped": {
-        "holdco_nav": 0,
-        "holdco_nav_items": 0,
-        "holdings_stake": 0
+        "holdco_nav": 1,
+        "holdco_nav_items": 46,
+        "holdings_stake": 1
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "holdco_nav": 1,
-        "holdco_nav_items": 46,
-        "holdings_stake": 1
+        "holdco_nav": 0,
+        "holdco_nav_items": 0,
+        "holdings_stake": 0
       }
     },
     {
@@ -97,12 +97,12 @@
       "name": "stakes",
       "ok": true,
       "skipped": {
-        "holdings_stake": 8
+        "holdings_stake": 9
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "holdings_stake": 1
+        "holdings_stake": 0
       }
     },
     {
@@ -110,26 +110,25 @@
       "name": "news",
       "ok": true,
       "skipped": {
-        "news_articles": 0,
-        "news_tone_daily": 1
+        "news_articles": 0
       },
       "supplementary": true,
       "warnings": [
         "prosus tone: ValueError: GDELT returned no tone timeline: b'{}'",
-        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261130095251&enddatetime=20261203095251 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "naspers tone: ValueError: GDELT returned no tone timeline: b'{}'",
-        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261206095629&enddatetime=20261209095629 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
+        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261210074353&enddatetime=20261213074353 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261210074820&enddatetime=20261213074820 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "tencent tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
       ],
       "written": {
-        "news_articles": 0,
-        "news_tone_daily": 0
+        "news_articles": 0
       }
     }
   ],
-  "finished_at": "2026-12-12T09:59:10.130853+00:00",
+  "finished_at": "2026-12-13T07:52:40.947588+00:00",
   "full": false,
   "job": "daily",
   "ok": true,
-  "run_id": "20261212T095153Z-df6816",
-  "started_at": "2026-12-12T09:51:53.772180+00:00"
+  "run_id": "20261213T074143Z-c2c81f",
+  "started_at": "2026-12-13T07:41:43.940615+00:00"
 }
