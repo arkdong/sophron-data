@@ -10,7 +10,7 @@
       "supplementary": false,
       "warnings": [],
       "written": {
-        "prices_daily": 1
+        "prices_daily": 3
       }
     },
     {
@@ -18,12 +18,12 @@
       "name": "fx",
       "ok": true,
       "skipped": {
-        "fx_daily": 17
+        "fx_daily": 18
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "fx_daily": 3
+        "fx_daily": 0
       }
     },
     {
@@ -44,16 +44,16 @@
       "name": "nav_page",
       "ok": true,
       "skipped": {
-        "holdco_nav": 1,
-        "holdco_nav_items": 46,
-        "holdings_stake": 1
+        "holdco_nav": 0,
+        "holdco_nav_items": 0,
+        "holdings_stake": 0
       },
       "supplementary": false,
       "warnings": [],
       "written": {
-        "holdco_nav": 0,
-        "holdco_nav_items": 0,
-        "holdings_stake": 0
+        "holdco_nav": 1,
+        "holdco_nav_items": 46,
+        "holdings_stake": 1
       }
     },
     {
@@ -97,7 +97,7 @@
       "name": "stakes",
       "ok": true,
       "skipped": {
-        "holdings_stake": 14
+        "holdings_stake": 15
       },
       "supplementary": false,
       "warnings": [],
@@ -110,25 +110,25 @@
       "name": "news",
       "ok": true,
       "skipped": {
-        "news_articles": 1,
-        "news_tone_daily": 1
+        "news_articles": 0
       },
       "supplementary": true,
       "warnings": [
-        "prosus tone: ValueError: GDELT returned no tone timeline: b'{}'",
-        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261201005801&enddatetime=20261204005801 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
-        "naspers tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
+        "prosus tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Prosus%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Naspers%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261207233029&enddatetime=20261210233029 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "naspers tone: ValueError: GDELT returned no tone timeline: b'{}'",
+        "tencent articles: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=ArtList&format=json&maxrecords=250&sort=DateDesc&startdatetime=20261219023000&enddatetime=20261219233954 returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the...",
+        "tencent tone: RateLimitedError: GET https://api.gdeltproject.org/api/v2/doc/doc?query=%22Tencent+Holdings%22&mode=TimelineTone&format=json&timespan=10d returned HTTP 429: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset: https://blog.gdeltproject.org/using-the..."
       ],
       "written": {
-        "news_articles": 0,
-        "news_tone_daily": 0
+        "news_articles": 2
       }
     }
   ],
-  "finished_at": "2026-12-22T01:09:09.876653+00:00",
+  "finished_at": "2026-12-22T23:44:58.131326+00:00",
   "full": false,
   "job": "daily",
   "ok": true,
-  "run_id": "20261222T005718Z-95afab",
-  "started_at": "2026-12-22T00:57:18.976906+00:00"
+  "run_id": "20261222T232752Z-a6384c",
+  "started_at": "2026-12-22T23:27:52.832079+00:00"
 }
