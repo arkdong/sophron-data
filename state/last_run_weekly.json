@@ -57,7 +57,7 @@
       "name": "stakes",
       "ok": true,
       "skipped": {
-        "holdings_stake": 14
+        "holdings_stake": 18
       },
       "supplementary": false,
       "warnings": [],
@@ -66,10 +66,10 @@
       }
     }
   ],
-  "finished_at": "2026-12-19T11:40:36.030600+00:00",
+  "finished_at": "2026-12-26T12:40:21.370523+00:00",
   "full": false,
   "job": "weekly",
   "ok": true,
-  "run_id": "20261219T114029Z-12304d",
-  "started_at": "2026-12-19T11:40:29.156612+00:00"
+  "run_id": "20261226T123928Z-7dc9f0",
+  "started_at": "2026-12-26T12:39:28.102638+00:00"
 }
