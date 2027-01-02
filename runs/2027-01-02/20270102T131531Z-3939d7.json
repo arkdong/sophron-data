@@ -1,0 +1,75 @@
+{
+  "collectors": [
+    {
+      "errors": [],
+      "name": "edgar",
+      "ok": true,
+      "skipped": {},
+      "supplementary": false,
+      "warnings": [
+        "nothing to collect: no companies with a cik or sec_ticker configured"
+      ],
+      "written": {}
+    },
+    {
+      "errors": [],
+      "name": "esef",
+      "ok": true,
+      "skipped": {
+        "filings_index": 3
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "filings_index": 0
+      }
+    },
+    {
+      "errors": [],
+      "name": "damodaran",
+      "ok": true,
+      "skipped": {},
+      "supplementary": false,
+      "warnings": [],
+      "written": {}
+    },
+    {
+      "errors": [],
+      "name": "manual",
+      "ok": true,
+      "skipped": {
+        "holdco_nav": 0,
+        "holdings_stake": 0,
+        "observations": 0,
+        "shares_outstanding": 0
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "holdco_nav": 0,
+        "holdings_stake": 0,
+        "observations": 0,
+        "shares_outstanding": 0
+      }
+    },
+    {
+      "errors": [],
+      "name": "stakes",
+      "ok": true,
+      "skipped": {
+        "holdings_stake": 22
+      },
+      "supplementary": false,
+      "warnings": [],
+      "written": {
+        "holdings_stake": 0
+      }
+    }
+  ],
+  "finished_at": "2027-01-02T13:16:23.686558+00:00",
+  "full": false,
+  "job": "weekly",
+  "ok": true,
+  "run_id": "20270102T131531Z-3939d7",
+  "started_at": "2027-01-02T13:15:31.152629+00:00"
+}
